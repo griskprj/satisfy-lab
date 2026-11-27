@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { RingBreakerScene, type RingPalette, type RingDirection } from '@satisfy/simulations';
+import { RingBreakerScene, type RingPalette, type RingDirection, type RingOverride } from '@satisfy/simulations';
 
-interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; ringThickness: number; gapAngle: number; ringRotationSpeed: number; ringDirection: RingDirection; }
+interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; ringThickness: number; gapAngle: number; ringRotationSpeed: number; ringDirection: RingDirection; ringOverrides: RingOverride[]; }
 
-export function SceneViewport({ playing, resetToken, ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection }: Props) {
+export function SceneViewport({ playing, resetToken, ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<RingBreakerScene | null>(null);
   const playingRef = useRef(playing);
   const resetRef = useRef(resetToken);
-  const optionsRef = useRef({ ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection });
+  const optionsRef = useRef({ ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides });
 
   playingRef.current = playing;
   resetRef.current = resetToken;
@@ -17,7 +17,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
 
   useEffect(() => {
     if (!host.current) return;
-    const scene = new RingBreakerScene({ ringCount, ballSpeed: speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection });
+    const scene = new RingBreakerScene({ ringCount, ballSpeed: speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides });
     sceneRef.current = scene;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -45,9 +45,9 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
       last = now;
 
       const next = optionsRef.current;
-      if (next.ringCount !== seenOptions.ringCount || next.palette !== seenOptions.palette || next.ringThickness !== seenOptions.ringThickness || next.gapAngle !== seenOptions.gapAngle || next.ringRotationSpeed !== seenOptions.ringRotationSpeed || next.ringDirection !== seenOptions.ringDirection) {
-        scene.updateOptions({ ringCount: next.ringCount, palette: next.palette, ringThickness: next.ringThickness, gapAngle: next.gapAngle, ringRotationSpeed: next.ringRotationSpeed, ringDirection: next.ringDirection });
-        seenOptions = { ...seenOptions, ringCount: next.ringCount, palette: next.palette, ringThickness: next.ringThickness, gapAngle: next.gapAngle, ringRotationSpeed: next.ringRotationSpeed, ringDirection: next.ringDirection };
+      if (next.ringCount !== seenOptions.ringCount || next.palette !== seenOptions.palette || next.ringThickness !== seenOptions.ringThickness || next.gapAngle !== seenOptions.gapAngle || next.ringRotationSpeed !== seenOptions.ringRotationSpeed || next.ringDirection !== seenOptions.ringDirection || next.ringOverrides !== seenOptions.ringOverrides) {
+        scene.updateOptions({ ringCount: next.ringCount, palette: next.palette, ringThickness: next.ringThickness, gapAngle: next.gapAngle, ringRotationSpeed: next.ringRotationSpeed, ringDirection: next.ringDirection, ringOverrides: next.ringOverrides });
+        seenOptions = { ...seenOptions, ringCount: next.ringCount, palette: next.palette, ringThickness: next.ringThickness, gapAngle: next.gapAngle, ringRotationSpeed: next.ringRotationSpeed, ringDirection: next.ringDirection, ringOverrides: next.ringOverrides };
       }
       if (next.speed !== seenOptions.speed) {
         scene.updateOptions({ ballSpeed: next.speed });
