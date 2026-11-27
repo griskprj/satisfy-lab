@@ -23,7 +23,7 @@ function App() {
             ['violet', 'ice', 'fire', 'mono', 'pastel'].includes(s.palette)) return value;
       }
     } catch { /* Start with a clean project when local data is invalid. */ }
-    return { name: 'Untitled project', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045 } };
+    return { name: 'Untitled project', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
   });
   const [playing, setPlaying] = useState(true);
   const [resetToken, setResetToken] = useState(0);
