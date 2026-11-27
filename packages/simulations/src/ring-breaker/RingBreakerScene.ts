@@ -28,7 +28,7 @@ export class RingBreakerScene {
   private options: RingBreakerOptions;
   private readonly ballRadius = 0.17;
   private readonly gravity = 6.4;
-  private readonly restitution = 0.82;
+  private readonly bounceSpeed = 3.2;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
   private readonly ballVelocity = new THREE.Vector2(0, 0);
   private accumulator = 0;
@@ -165,7 +165,6 @@ export class RingBreakerScene {
     // Integrate gravity and remember the previous position for swept wall contacts.
     const previousX = this.ball.position.x;
     const previousY = this.ball.position.y;
-    const previousVelocityY = this.ballVelocity.y;
     this.ballVelocity.y -= this.gravity * dt;
     this.ball.position.x += this.ballVelocity.x * dt;
     this.ball.position.y += this.ballVelocity.y * dt;
@@ -205,41 +204,22 @@ export class RingBreakerScene {
       this.ball.position.x = nx * (contactRadius - 0.008);
       this.ball.position.y = ny * (contactRadius - 0.008);
 
-      if (outwardSpeed > 0) {
-        const impulse = (1 + this.restitution) * outwardSpeed;
-        this.ballVelocity.x -= impulse * nx;
-        this.ballVelocity.y -= impulse * ny;
+      // Keep the normal rebound speed constant on every wall contact.
+      // The impulse is measured relative to the rotating ring surface, so faster
+      // ring motion does not silently weaken or strengthen the bounce.
+      const tangentX = -ny;
+      const tangentY = nx;
+      const randomDeflection = (Math.random() * 2 - 1) * Math.max(Math.abs(outwardSpeed), 0.5) * 0.16;
+      this.ballVelocity.x += tangentX * randomDeflection;
+      this.ballVelocity.y += tangentY * randomDeflection;
 
-        // Add a small random tangential impulse so rebounds leave at varied angles.
-        const tangentX = -ny;
-        const tangentY = nx;
-        const tangentSpeed = this.ballVelocity.x * tangentX + this.ballVelocity.y * tangentY;
-        const randomDeflection = (Math.random() * 2 - 1) * outwardSpeed * 0.16;
-        this.ballVelocity.x += tangentX * randomDeflection;
-        this.ballVelocity.y += tangentY * randomDeflection;
-
-        // Friction removes a little tangential energy without cancelling the bounce.
-        const friction = 0.025;
-        this.ballVelocity.x -= tangentX * tangentSpeed * friction;
-        this.ballVelocity.y -= tangentY * tangentSpeed * friction;
-
-        // A tiny minimum rebound prevents near-zero-speed contacts from looking sticky.
-        const reboundSpeed = this.ballVelocity.x * nx + this.ballVelocity.y * ny;
-        if (reboundSpeed > -0.12) {
-          const extra = -0.12 - reboundSpeed;
-          this.ballVelocity.x += nx * extra;
-          this.ballVelocity.y += ny * extra;
-        }
-      } else if (previousVelocityY < 0 && ny < -0.35) {
-        // At the lower half of the ring, gravity presses the ball into the wall.
-        // Give it a small separating velocity if numerical drift left it resting there.
-        const separatingSpeed = this.ballVelocity.x * nx + this.ballVelocity.y * ny;
-        if (separatingSpeed > -0.12) {
-          const extra = -0.12 - separatingSpeed;
-          this.ballVelocity.x += nx * extra;
-          this.ballVelocity.y += ny * extra;
-        }
-      }
+      // Apply the same inward normal speed after every impact.
+      const relativeNormalSpeed =
+        (this.ballVelocity.x - surfaceVx) * nx +
+        (this.ballVelocity.y - surfaceVy) * ny;
+      const normalCorrection = -this.bounceSpeed - relativeNormalSpeed;
+      this.ballVelocity.x += nx * normalCorrection;
+      this.ballVelocity.y += ny * normalCorrection;
     }
 
     // Small air drag; gravity remains dominant so the ball visibly falls.
