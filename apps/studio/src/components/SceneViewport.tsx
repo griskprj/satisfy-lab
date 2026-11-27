@@ -13,7 +13,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
 
   playingRef.current = playing;
   resetRef.current = resetToken;
-  optionsRef.current = { ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection };
+  optionsRef.current = { ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides };
 
   useEffect(() => {
     if (!host.current) return;
