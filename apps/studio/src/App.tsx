@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Aperture, AudioLines, CirclePlay, Clapperboard, Download, FolderOpen, Gauge, Layers3, Pause, Play, Plus, RotateCcw, Settings2, SlidersHorizontal, Sparkles, WandSparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Aperture, AudioLines, CirclePlay, Clapperboard, Download, FolderOpen, Gauge, Layers3, Pause, Play, Plus, RotateCcw, Settings2, SlidersHorizontal, Sparkles, WandSparkles, Save, Upload } from 'lucide-react';
 import { SceneViewport } from './components/SceneViewport';
 import type { RingPalette } from '@satisfy/simulations';
 
@@ -12,31 +12,56 @@ const simulations = [
   { id: 'liquid', name: 'Liquid Lab', category: 'FLUIDS', icon: '◌', ready: false },
 ];
 function App() {
-  const [playing, setPlaying] = useState(true); const [resetToken, setResetToken] = useState(0);
-  const [active, setActive] = useState('rings'); const [duration, setDuration] = useState(20); const [rings, setRings] = useState(7); const [speed, setSpeed] = useState(1); const [palette, setPalette] = useState<RingPalette>('violet');
+  const [playing, setPlaying] = useState(true);
+  const [resetToken, setResetToken] = useState(0);
+  const [active, setActive] = useState('rings');
+  const [projectName, setProjectName] = useState('Untitled project');
+  const [duration, setDuration] = useState(20);
+  const [rings, setRings] = useState(7);
+  const [speed, setSpeed] = useState(1);
+  const [palette, setPalette] = useState<RingPalette>('violet');
+  const [saveError, setSaveError] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const project = { format: 'satisfy-lab-project', version: 1, name: projectName, simulation: 'ring-breaker', settings: { duration, rings, speed, palette } };
+  useEffect(() => { try { localStorage.setItem('satisfy-lab:project:v1', JSON.stringify(project)); setSaveError(false); } catch { setSaveError(true); } }, [projectName, duration, rings, speed, palette]);
+  const saveProjectFile = () => { const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'satisfy-lab-project.satisfy.json'; link.click(); URL.revokeObjectURL(url); };
+  const openProjectFile = async (file?: File) => {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.format !== 'satisfy-lab-project' || data.version !== 1 || data.simulation !== 'ring-breaker' || !data.settings) throw new Error('Неподдерживаемый формат проекта.');
+      const s = data.settings;
+      if (![s.duration, s.rings, s.speed].every(Number.isFinite) || !['violet', 'ice', 'fire', 'mono', 'pastel'].includes(s.palette)) throw new Error('Некорректные настройки проекта.');
+      setProjectName(typeof data.name === 'string' ? data.name.slice(0, 80) : 'Imported project');
+      setDuration(Math.min(60, Math.max(10, s.duration))); setRings(Math.min(14, Math.max(3, Math.round(s.rings))));
+      setSpeed(Math.min(2.5, Math.max(0.3, s.speed))); setPalette(s.palette as RingPalette);
+      setResetToken(value => value + 1); setPlaying(true);
+    } catch (error) { alert(error instanceof Error ? error.message : 'Не удалось открыть проект.'); }
+    finally { if (fileInput.current) fileInput.current.value = ''; }
+  };
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Aperture size={21}/></div><div><div className="brand-name">SATISFY<span>LAB</span></div><div className="brand-sub">PROCEDURAL VIDEO STUDIO</div></div></div>
       <button className="new-project"><Plus size={16}/> New project <span>⌘ N</span></button>
-      <div className="nav-caption">WORKSPACE</div><button className="nav-item active"><Clapperboard size={16}/> Studio</button><button className="nav-item"><FolderOpen size={16}/> My projects</button><button className="nav-item"><Layers3 size={16}/> Preset library</button>
+      <div className="nav-caption">WORKSPACE</div><button className="nav-item active"><Clapperboard size={16}/> Studio</button><button className="nav-item" onClick={() => fileInput.current?.click()}><FolderOpen size={16}/> Open project</button><button className="nav-item" onClick={saveProjectFile}><Layers3 size={16}/> Save project</button><input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={event => void openProjectFile(event.target.files?.[0])}/>
       <div className="nav-caption sim-caption">SIMULATION LIBRARY <span>06</span></div>
       <div className="simulation-list">{simulations.map(s => <button key={s.id} onClick={() => s.ready && setActive(s.id)} className={`simulation-item ${active === s.id ? 'selected' : ''} ${!s.ready ? 'locked' : ''}`}><span className="sim-icon">{s.icon}</span><span className="sim-name">{s.name}</span>{s.ready ? <span className="sim-status"/> : <span className="soon">SOON</span>}</button>)}</div>
-      <div className="sidebar-bottom"><div className="gpu-card"><div className="gpu-icon"><Gauge size={17}/></div><div><strong>LOCAL ENGINE</strong><span>WebGL · AMD GPU</span></div><span className="online-dot"/></div><button className="nav-item"><Settings2 size={16}/> Settings</button><div className="version">SATISFY LAB <span>v0.1.0 ALPHA</span></div></div>
+      <div className="sidebar-bottom"><div className="gpu-card"><div className="gpu-icon"><Gauge size={17}/></div><div><strong>LOCAL ENGINE</strong><span>WebGL · AMD GPU</span></div><span className="online-dot"/></div><button className="nav-item"><Settings2 size={16}/> Settings</button><div className="version">SATISFY LAB <span>v0.2.0 ALPHA</span></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumbs">Projects <span>/</span> <strong>Untitled project</strong><span className="unsaved">UNSAVED</span></div><div className="top-actions"><button className="icon-btn" title="Audio"><AudioLines size={17}/></button><button className="icon-btn" title="Settings"><SlidersHorizontal size={17}/></button><button className="export-btn" onClick={() => alert('Экспорт подключим на этапе Render Engine.')}><Download size={15}/> Export video</button></div></header>
+      <header className="topbar"><div className="breadcrumbs">Projects <span>/</span> <input className="project-name-input" aria-label="Project name" value={projectName} maxLength={80} onChange={event => setProjectName(event.target.value)}/><span className="save-state">{saveError ? "SAVE ERROR" : "SAVED LOCALLY"}</span></div><div className="top-actions"><button className="icon-btn" title="Save project file" onClick={saveProjectFile}><Save size={16}/></button><button className="icon-btn" title="Open project file" onClick={() => fileInput.current?.click()}><Upload size={16}/></button><button className="icon-btn" title="Audio (coming soon)" disabled><AudioLines size={17}/></button><button className="icon-btn" title="Settings (coming soon)" disabled><SlidersHorizontal size={17}/></button><button className="export-btn" disabled title="MP4 renderer is not implemented yet"><Download size={15}/> Render video</button></div></header>
       <div className="workspace"><section className="center-column"><div className="section-heading"><div><div className="eyebrow">SCENE EDITOR / 001</div><h1>Ring Breaker <span className="status-pill">EXPERIMENTAL</span></h1><p>Procedural ring destruction · Physics simulation</p></div><button className="more-btn">···</button></div>
         <div className="preview-toolbar"><div><CirclePlay size={15}/><span>SCENE PREVIEW</span><span className="preview-quality">DRAFT · 30 FPS</span></div><button className="fit-btn">FIT <span>⌄</span></button></div>
         <SceneViewport playing={playing} resetToken={resetToken} ringCount={rings} speed={speed} palette={palette}/>
         <div className="transport"><div className="transport-left"><button className="transport-btn" onClick={() => setResetToken(v => v + 1)} title="Reset"><RotateCcw size={16}/></button><button className="play-btn" onClick={() => setPlaying(v => !v)}>{playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><span className="timecode">00:00 <span>/ 00:{String(duration).padStart(2, '0')}</span></span></div><div className="timeline"><div className="timeline-track"><div className="timeline-progress"/><div className="timeline-head"/></div><div className="timeline-ticks"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:{String(duration).padStart(2, '0')}</span></div></div><div className="transport-right"><span>9:16</span><span>1080 × 1920</span></div></div>
-        <div className="bottom-tabs"><button className="tab-active">TIMELINE</button><button>SCENE GRAPH</button><button>CONSOLE</button><span className="spacer"/><span className="ready-indicator"><span/> ALL CHANGES SAVED</span></div>
+        <div className="bottom-tabs"><button className="tab-active">TIMELINE</button><button>SCENE GRAPH</button><button>CONSOLE</button><span className="spacer"/><span className="ready-indicator"><span/> {saveError ? "LOCAL SAVE FAILED" : "PROJECT SAVED"}</span></div>
         <div className="timeline-empty"><div className="timeline-ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span></div><div className="track-row"><span className="track-label">SCENE 01</span><div className="track-block"><Sparkles size={13}/> Ring Breaker simulation</div></div></div>
       </section>
       <aside className="inspector"><div className="inspector-title"><div><div className="eyebrow">PROPERTIES</div><h2>Scene settings</h2></div><SlidersHorizontal size={17}/></div>
         <div className="panel-section"><div className="panel-heading"><span>SIMULATION</span><span className="tiny-tag">ACTIVE</span></div><div className="select-like"><span className="select-icon">◉</span> Ring Breaker <span className="chevron">⌄</span></div><div className="field-label">RING COUNT <strong>{rings}</strong></div><input type="range" min="3" max="14" value={rings} onChange={e => setRings(Number(e.target.value))}/><div className="range-labels"><span>3 rings</span><span>14 rings</span></div><div className="field-label speed-label">SIMULATION SPEED <strong>{speed.toFixed(1)}×</strong></div><input type="range" min="0.3" max="2.5" step="0.1" value={speed} onChange={e => setSpeed(Number(e.target.value))}/><div className="range-labels"><span>Slow</span><span>Fast</span></div></div>
         <div className="panel-section"><div className="panel-heading">APPEARANCE</div><div className="field-label">COLOR PRESET</div><div className="swatches"><button aria-label="Violet" title="Violet" onClick={() => setPalette('violet')} className={`swatch ${palette === 'violet' ? 'active-swatch' : ''}`}/><button aria-label="Ice" title="Ice" onClick={() => setPalette('ice')} className={`swatch swatch-cyan ${palette === 'ice' ? 'active-swatch' : ''}`}/><button aria-label="Fire" title="Fire" onClick={() => setPalette('fire')} className={`swatch swatch-fire ${palette === 'fire' ? 'active-swatch' : ''}`}/><button aria-label="Mono" title="Mono" onClick={() => setPalette('mono')} className={`swatch swatch-mono ${palette === 'mono' ? 'active-swatch' : ''}`}/><button aria-label="Pastel" title="Pastel" onClick={() => setPalette('pastel')} className={`swatch swatch-pastel ${palette === 'pastel' ? 'active-swatch' : ''}`}/></div><div className="field-label lighting-label">LIGHTING</div><div className="select-like">Studio · Soft glow <span className="chevron">⌄</span></div></div>
         <div className="panel-section"><div className="panel-heading">OUTPUT SETTINGS</div><div className="field-label">DURATION <strong>{duration} SEC</strong></div><input type="range" min="10" max="60" step="5" value={duration} onChange={e => setDuration(Number(e.target.value))}/><div className="range-labels"><span>10 sec</span><span>60 sec</span></div><div className="output-grid"><div><span>RESOLUTION</span><strong>1080 × 1920</strong></div><div><span>FRAME RATE</span><strong>30 FPS</strong></div></div></div>
-        <div className="inspector-footer"><button className="generate-btn" onClick={() => alert('Симуляция настроена. Локальный MP4-рендер подключим следующим этапом.')}><WandSparkles size={16}/> Generate video</button><p><Sparkles size={12}/> Local rendering · No cloud required</p></div>
+        <div className="inspector-footer"><button className="generate-btn" disabled title="MP4 renderer is planned for a later milestone"><WandSparkles size={16}/> Renderer not connected</button><p><Sparkles size={12}/> Live preview · Local autosave enabled</p></div>
       </aside></div>
     </main>
   </div>;
