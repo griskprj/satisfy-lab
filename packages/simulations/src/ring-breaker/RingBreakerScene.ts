@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+
+export type RingPalette = 'violet' | 'ice' | 'fire' | 'mono' | 'pastel';
+export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; }
+const PALETTES: Record<RingPalette, string[]> = {
+  violet: ['#a78bfa', '#67e8f9', '#f0abfc', '#fbbf24'],
+  ice: ['#a5f3fc', '#38bdf8', '#818cf8', '#e0f2fe'],
+  fire: ['#fde68a', '#fb923c', '#f43f5e', '#facc15'],
+  mono: ['#f8fafc', '#cbd5e1', '#94a3b8', '#64748b'],
+  pastel: ['#f9a8d4', '#c4b5fd', '#a5f3fc', '#fde68a'],
+};
+const DEFAULTS: RingBreakerOptions = { ringCount: 7, ballSpeed: 1, gapAngle: Math.PI / 3.2, palette: 'violet' };
+const TAU = Math.PI * 2;
+const wrapAngle = (a: number) => ((a % TAU) + TAU) % TAU;
+
+interface RingData { group: THREE.Group; radius: number; speed: number; popped: boolean; color: THREE.Color; }
+interface Particle { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; maxLife: number; }
+
+/** Deterministic radial arcade simulation. Ring contacts, openings and bursts are evaluated locally. */
+export class RingBreakerScene {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(38, 9 / 16, 0.1, 100);
+  readonly ball: THREE.Mesh;
+  private rings: RingData[] = [];
+  private particles: Particle[] = [];
+  private elapsed = 0;
+  private running = true;
+  private options: RingBreakerOptions;
+  private radialVelocity = 2.15;
+  private angle = Math.PI * 0.5;
+  private angularVelocity = 0.72;
+  private readonly ballRadius = 0.17;
+  private readonly ballMaterial: THREE.MeshStandardMaterial;
+  private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
+
+  constructor(options: Partial<RingBreakerOptions> = {}) {
+    this.options = { ...DEFAULTS, ...options };
+    this.scene.background = new THREE.Color('#090a0f');
+    this.camera.position.set(0, 0, 17);
+    this.camera.lookAt(0, 0, 0);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.25));
+    const key = new THREE.PointLight('#9b7cff', 42, 30); key.position.set(-5, 6, 8); this.scene.add(key);
+    const fill = new THREE.PointLight('#43d9ff', 25, 25); fill.position.set(5, -4, 5); this.scene.add(fill);
+    const rim = new THREE.PointLight('#ff77c8', 16, 22); rim.position.set(0, 5, -3); this.scene.add(rim);
+    this.ballMaterial = new THREE.MeshStandardMaterial({ color: '#fffaff', metalness: 0.28, roughness: 0.13, emissive: '#9b7cff', emissiveIntensity: 0.55 });
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(this.ballRadius, 32, 24), this.ballMaterial);
+    this.ball.castShadow = true;
+    this.scene.add(this.ball);
+    this.buildRings();
+  }
+
+  private buildRings() {
+    const colors = PALETTES[this.options.palette];
+    for (let i = 0; i < this.options.ringCount; i++) {
+      const group = new THREE.Group();
+      const radius = 1.05 + i * 0.58;
+      const color = new THREE.Color(colors[i % colors.length]);
+      const geometry = new THREE.TorusGeometry(radius, 0.045, 12, 220, TAU - this.options.gapAngle);
+      const material = new THREE.MeshStandardMaterial({ color, metalness: 0.58, roughness: 0.24, emissive: color, emissiveIntensity: 0.22 });
+      const arc = new THREE.Mesh(geometry, material);
+      group.add(arc);
+      group.rotation.z = i * 0.71;
+      this.scene.add(group);
+      this.rings.push({ group, radius, speed: (i % 2 ? -1 : 1) * (0.24 + i * 0.035), popped: false, color });
+    }
+  }
+
+
+  private burst(ring: RingData) {
+    ring.popped = true;
+    ring.group.visible = false;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU + this.angle * 0.3;
+      const mesh = new THREE.Mesh(this.particleGeometry, new THREE.MeshStandardMaterial({ color: ring.color, emissive: ring.color, emissiveIntensity: 0.8, roughness: 0.3 }));
+      mesh.position.set(Math.cos(a) * ring.radius, Math.sin(a) * ring.radius, 0.12);
+      this.scene.add(mesh);
+      const impulse = 1.1 + ((i * 17) % 7) * 0.19;
+      this.particles.push({ mesh, velocity: new THREE.Vector3(Math.cos(a) * impulse, Math.sin(a) * impulse, ((i % 5) - 2) * 0.22), life: 1.25, maxLife: 1.25 });
+    }
+  }
+
+  update(deltaSeconds: number) {
+    if (!this.running) return;
+    const dt = Math.min(deltaSeconds, 0.04) * this.options.ballSpeed;
+    this.elapsed += dt;
+    for (const ring of this.rings) if (!ring.popped) ring.group.rotation.z += ring.speed * dt;
+
+    const oldRadius = this.ball.position.length();
+    let nextRadius = oldRadius + this.radialVelocity * dt;
+    this.angle += this.angularVelocity * dt;
+    for (const ring of this.rings) {
+      if (ring.popped || this.radialVelocity <= 0) continue;
+      const contactRadius = ring.radius - this.ballRadius - 0.045;
+      if (oldRadius < contactRadius && nextRadius >= contactRadius) {
+        const localAngle = wrapAngle(this.angle - ring.group.rotation.z);
+        const gapCenter = wrapAngle(TAU - this.options.gapAngle * 0.5);
+        const delta = Math.min(wrapAngle(localAngle - gapCenter), wrapAngle(gapCenter - localAngle));
+        if (delta < this.options.gapAngle * 0.5 - 0.035) {
+          this.burst(ring);
+        } else {
+          nextRadius = contactRadius - 0.015;
+          this.radialVelocity = -Math.max(1.7, Math.abs(this.radialVelocity) * 0.88);
+          this.angularVelocity += (delta < Math.PI ? 0.42 : -0.42);
+        }
+      }
+    }
+    const outer = 1.05 + (this.options.ringCount - 1) * 0.58 + 0.8;
+    if (nextRadius > outer) {
+      nextRadius = 0.22;
+      this.radialVelocity = 2.15;
+      this.angle = wrapAngle(this.angle + Math.PI * 0.73);
+      this.rings.forEach(r => { r.popped = false; r.group.visible = true; });
+    }
+    if (nextRadius < 0.2) { nextRadius = 0.2; this.radialVelocity = Math.abs(this.radialVelocity); }
+    this.ball.position.set(Math.cos(this.angle) * nextRadius, Math.sin(this.angle) * nextRadius, 0.18 + Math.sin(this.elapsed * 8) * 0.035);
+    this.ball.rotation.set(this.elapsed * 3.4, this.elapsed * 2.1, this.elapsed * 2.8);
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i]; p.life -= dt;
+      p.velocity.y -= 1.2 * dt; p.mesh.position.addScaledVector(p.velocity, dt);
+      p.mesh.scale.setScalar(Math.max(0.001, p.life / p.maxLife));
+      if (p.life <= 0) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); this.particles.splice(i, 1); }
+    }
+  }
+
+  play() { this.running = true; }
+  pause() { this.running = false; }
+  reset() {
+    this.elapsed = 0; this.angle = Math.PI * 0.5; this.radialVelocity = 2.15; this.angularVelocity = 0.72;
+    this.ball.position.set(0.2 * Math.cos(this.angle), 0.2 * Math.sin(this.angle), 0.18);
+    this.rings.forEach(r => { r.popped = false; r.group.visible = true; });
+    this.particles.forEach(p => { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); });
+    this.particles = [];
+  }
+  dispose() {
+    this.particles.forEach(p => { p.mesh.geometry.dispose(); (p.mesh.material as THREE.Material).dispose(); });
+    this.particleGeometry.dispose();
+    this.scene.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; mats.forEach((m) => m.dispose()); } });
+  }
+}
