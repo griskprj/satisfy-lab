@@ -45,6 +45,7 @@ export class RingBreakerScene {
     this.ball.castShadow = true;
     this.scene.add(this.ball);
     this.buildRings();
+    this.fitCamera();
     this.placeBall();
   }
   private fitCamera() {
