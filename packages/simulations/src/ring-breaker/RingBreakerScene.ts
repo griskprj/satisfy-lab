@@ -247,7 +247,7 @@ export class RingBreakerScene {
     this.ball.position.z = 0.18;
 
     // Once all rings are passed, reset the course and let the next run begin.
-    const outer = 1.05 + (this.options.ringCount - 1) * 0.58 + 0.8;
+    const outer = Math.max(...Array.from({ length: this.options.ringCount }, (_, i) => this.options.ringOverrides[i]?.radius ?? (1.05 + i * 0.58))) + 0.8;
     if (this.ball.position.length() > outer) {
       this.reset();
     }
