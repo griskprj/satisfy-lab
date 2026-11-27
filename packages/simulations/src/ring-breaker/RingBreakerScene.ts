@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 export type RingPalette = 'violet' | 'ice' | 'fire' | 'mono' | 'pastel';
-export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; ringThickness: number; }
+export type RingDirection = 'alternating' | 'clockwise' | 'counterclockwise';
+export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; ringThickness: number; ringRotationSpeed: number; ringDirection: RingDirection; }
 const PALETTES: Record<RingPalette, string[]> = {
   violet: ['#a78bfa', '#67e8f9', '#f0abfc', '#fbbf24'],
   ice: ['#a5f3fc', '#38bdf8', '#818cf8', '#e0f2fe'],
@@ -9,7 +10,7 @@ const PALETTES: Record<RingPalette, string[]> = {
   mono: ['#f8fafc', '#cbd5e1', '#94a3b8', '#64748b'],
   pastel: ['#f9a8d4', '#c4b5fd', '#a5f3fc', '#fde68a'],
 };
-const DEFAULTS: RingBreakerOptions = { ringCount: 7, ballSpeed: 1, gapAngle: Math.PI / 3.2, palette: 'violet', ringThickness: 0.045 };
+const DEFAULTS: RingBreakerOptions = { ringCount: 7, ballSpeed: 1, gapAngle: Math.PI / 3.2, palette: 'violet', ringThickness: 0.045, ringRotationSpeed: 1, ringDirection: 'alternating' };
 const TAU = Math.PI * 2;
 const wrapAngle = (a: number) => ((a % TAU) + TAU) % TAU;
 interface RingData { group: THREE.Group; radius: number; speed: number; popped: boolean; color: THREE.Color; }
@@ -70,7 +71,7 @@ export class RingBreakerScene {
       group.add(new THREE.Mesh(geometry, material));
       group.rotation.z = 0;
       this.scene.add(group);
-      this.rings.push({ group, radius, speed: (i % 2 ? -1 : 1) * (0.72 + i * 0.11), popped: false, color });
+      this.rings.push({ group, radius, speed: (this.options.ringDirection === 'clockwise' ? -1 : this.options.ringDirection === 'counterclockwise' ? 1 : (i % 2 ? -1 : 1)) * (0.72 + i * 0.11) * this.options.ringRotationSpeed, popped: false, color });
     }
   }
 
@@ -115,7 +116,9 @@ export class RingBreakerScene {
     const ringsChanged = next.ringCount !== this.options.ringCount
       || next.gapAngle !== this.options.gapAngle
       || next.palette !== this.options.palette
-      || next.ringThickness !== this.options.ringThickness;
+      || next.ringThickness !== this.options.ringThickness
+      || next.ringRotationSpeed !== this.options.ringRotationSpeed
+      || next.ringDirection !== this.options.ringDirection;
     this.options = next;
     if (ringsChanged) this.rebuildRings();
   }
