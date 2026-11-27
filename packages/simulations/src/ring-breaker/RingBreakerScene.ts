@@ -31,8 +31,8 @@ export class RingBreakerScene {
   private readonly gravity = 6.4;
   private readonly restitution = 0.82;
   private bounceCount = 0;
-  private readonly restitutionIncreasePerBounce = 0.08;
-  private readonly maxRestitution = 1.55;
+  private readonly restitutionIncreasePerBounce = 0.025;
+  private readonly maxRestitution = 1.12;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
   private readonly ballVelocity = new THREE.Vector2(0, 0);
   private accumulator = 0;
@@ -220,10 +220,14 @@ export class RingBreakerScene {
         this.ballVelocity.x -= impulse * nx;
         this.ballVelocity.y -= impulse * ny;
 
-        // Friction removes a little tangential energy without cancelling the bounce.
+        // Add a small random tangential impulse so rebounds leave at varied angles.
         const tangentX = -ny;
         const tangentY = nx;
         const tangentSpeed = this.ballVelocity.x * tangentX + this.ballVelocity.y * tangentY;
+        const randomDeflection = (Math.random() * 2 - 1) * outwardSpeed * 0.16;
+        this.ballVelocity.x += tangentX * randomDeflection;
+
+        // Friction removes a little tangential energy without cancelling the bounce.
         const friction = 0.025;
         this.ballVelocity.x -= tangentX * tangentSpeed * friction;
         this.ballVelocity.y -= tangentY * tangentSpeed * friction;
