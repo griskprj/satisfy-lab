@@ -226,6 +226,7 @@ export class RingBreakerScene {
         const tangentSpeed = this.ballVelocity.x * tangentX + this.ballVelocity.y * tangentY;
         const randomDeflection = (Math.random() * 2 - 1) * outwardSpeed * 0.16;
         this.ballVelocity.x += tangentX * randomDeflection;
+        this.ballVelocity.y += tangentY * randomDeflection;
 
         // Friction removes a little tangential energy without cancelling the bounce.
         const friction = 0.025;
