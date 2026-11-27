@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 export type RingPalette = 'violet' | 'ice' | 'fire' | 'mono' | 'pastel';
 export type RingDirection = 'alternating' | 'clockwise' | 'counterclockwise';
-export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; ringThickness: number; ringRotationSpeed: number; ringDirection: RingDirection; }
+export interface RingOverride { gapAngle?: number; thickness?: number; speedMultiplier?: number; direction?: RingDirection; color?: string; }
+export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; ringThickness: number; ringRotationSpeed: number; ringDirection: RingDirection; ringOverrides: RingOverride[]; }
 const PALETTES: Record<RingPalette, string[]> = {
   violet: ['#a78bfa', '#67e8f9', '#f0abfc', '#fbbf24'],
   ice: ['#a5f3fc', '#38bdf8', '#818cf8', '#e0f2fe'],
@@ -10,10 +11,10 @@ const PALETTES: Record<RingPalette, string[]> = {
   mono: ['#f8fafc', '#cbd5e1', '#94a3b8', '#64748b'],
   pastel: ['#f9a8d4', '#c4b5fd', '#a5f3fc', '#fde68a'],
 };
-const DEFAULTS: RingBreakerOptions = { ringCount: 7, ballSpeed: 1, gapAngle: Math.PI / 3.2, palette: 'violet', ringThickness: 0.045, ringRotationSpeed: 1, ringDirection: 'alternating' };
+const DEFAULTS: RingBreakerOptions = { ringCount: 7, ballSpeed: 1, gapAngle: Math.PI / 3.2, palette: 'violet', ringThickness: 0.045, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [] };
 const TAU = Math.PI * 2;
 const wrapAngle = (a: number) => ((a % TAU) + TAU) % TAU;
-interface RingData { group: THREE.Group; radius: number; speed: number; popped: boolean; color: THREE.Color; }
+interface RingData { group: THREE.Group; radius: number; speed: number; popped: boolean; color: THREE.Color; gapAngle: number; thickness: number; }
 interface Particle { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; maxLife: number; }
 interface RingFragment { mesh: THREE.Mesh; velocity: THREE.Vector3; spin: number; life: number; maxLife: number; }
 
@@ -65,13 +66,19 @@ export class RingBreakerScene {
     for (let i = 0; i < this.options.ringCount; i++) {
       const group = new THREE.Group();
       const radius = 1.05 + i * 0.58;
-      const color = new THREE.Color(colors[i % colors.length]);
-      const geometry = new THREE.TorusGeometry(radius, this.options.ringThickness, 12, 220, TAU - this.options.gapAngle);
+      const override = this.options.ringOverrides[i] ?? {};
+      const color = new THREE.Color(override.color ?? colors[i % colors.length]);
+      const thickness = override.thickness ?? this.options.ringThickness;
+      const gapAngle = override.gapAngle ?? this.options.gapAngle;
+      const geometry = new THREE.TorusGeometry(radius, thickness, 12, 220, TAU - gapAngle);
       const material = new THREE.MeshStandardMaterial({ color, metalness: 0.58, roughness: 0.24, emissive: color, emissiveIntensity: 0.22 });
       group.add(new THREE.Mesh(geometry, material));
       group.rotation.z = 0;
       this.scene.add(group);
-      this.rings.push({ group, radius, speed: (this.options.ringDirection === 'clockwise' ? -1 : this.options.ringDirection === 'counterclockwise' ? 1 : (i % 2 ? -1 : 1)) * (0.72 + i * 0.11) * this.options.ringRotationSpeed, popped: false, color });
+      const direction = override.direction ?? this.options.ringDirection;
+      const directionSign = direction === 'clockwise' ? -1 : direction === 'counterclockwise' ? 1 : (i % 2 ? -1 : 1);
+      const speed = directionSign * (0.72 + i * 0.11) * this.options.ringRotationSpeed * (override.speedMultiplier ?? 1);
+      this.rings.push({ group, radius, speed, popped: false, color, gapAngle, thickness });
     }
   }
 
@@ -118,7 +125,8 @@ export class RingBreakerScene {
       || next.palette !== this.options.palette
       || next.ringThickness !== this.options.ringThickness
       || next.ringRotationSpeed !== this.options.ringRotationSpeed
-      || next.ringDirection !== this.options.ringDirection;
+      || next.ringDirection !== this.options.ringDirection
+      || next.ringOverrides !== this.options.ringOverrides;
     this.options = next;
     if (ringsChanged) this.rebuildRings();
   }
@@ -127,13 +135,13 @@ export class RingBreakerScene {
     ring.popped = true;
     ring.group.visible = false;
     const ballAngle = Math.atan2(this.ball.position.y, this.ball.position.x);
-    const solidArc = TAU - this.options.gapAngle;
+    const solidArc = TAU - ring.gapAngle;
     const segmentCount = 12;
     for (let i = 0; i < segmentCount; i++) {
       const segmentArc = (solidArc / segmentCount) * 0.88;
       const localMid = ((i + 0.5) / segmentCount) * solidArc;
       const worldMid = localMid + ring.group.rotation.z;
-      const geometry = new THREE.TorusGeometry(ring.radius, this.options.ringThickness * 1.12, 10, 20, segmentArc);
+      const geometry = new THREE.TorusGeometry(ring.radius, ring.thickness * 1.12, 10, 20, segmentArc);
       geometry.translate(-ring.radius * Math.cos(segmentArc * 0.5), -ring.radius * Math.sin(segmentArc * 0.5), 0);
       const material = new THREE.MeshStandardMaterial({
         color: ring.color, emissive: ring.color, emissiveIntensity: 0.65,
@@ -179,7 +187,7 @@ export class RingBreakerScene {
       const dx = this.ball.position.x;
       const dy = this.ball.position.y;
       const distance = Math.hypot(dx, dy);
-      const contactRadius = ring.radius - this.ballRadius * this.ballScale - this.options.ringThickness;
+      const contactRadius = ring.radius - this.ballRadius * this.ballScale - ring.thickness;
       const previousDistance = Math.hypot(previousX, previousY);
 
       // Only resolve a new outward crossing; this avoids repeatedly bouncing a ball
@@ -189,7 +197,7 @@ export class RingBreakerScene {
       const nx = dx / Math.max(distance, 0.0001);
       const ny = dy / Math.max(distance, 0.0001);
       const angle = wrapAngle(Math.atan2(ny, nx) - ring.group.rotation.z);
-      const gapStart = TAU - this.options.gapAngle;
+      const gapStart = TAU - ring.gapAngle;
       const insideGap = angle >= gapStart || angle <= 0.025;
 
       if (insideGap) {
