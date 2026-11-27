@@ -21,11 +21,14 @@ Open the local URL printed by Vite (normally http://localhost:5173).
 - React + TypeScript + Vite studio shell
 - Three.js live viewport
 - Ring Breaker procedural arcade simulation
-- Adjustable ring count, speed and color palette
+- Adjustable ring count, speed and color palette without rebuilding the viewport
+- Flying ring fragments, secondary particles and camera auto-framing
 - Play / pause / reset controls
 - Local GPU rendering through WebGL
+- Automatic browser-local project persistence
+- Import and export of `.satisfy.json` project files
 
-The current Ring Breaker uses deterministic local collision and gap-detection logic. Rapier is part of the planned physics layer but is not yet driving this first simulation. MP4 export is also planned, not implemented in this prototype.
+The current Ring Breaker uses deterministic local collision and gap-detection logic. Rapier is part of the planned physics layer but is not yet driving this first simulation. MP4 export is planned and is not implemented yet. The Render Video action is intentionally disabled until the local renderer is ready.
 
 ## Workspace
 - `apps/studio` — editor UI
@@ -33,3 +36,12 @@ The current Ring Breaker uses deterministic local collision and gap-detection lo
 - `packages/engine` — shared scene/engine abstractions
 - `packages/simulations` — individual simulation modules
 - `packages/shared` — shared project types and defaults
+
+
+## Project files
+
+Studio settings are autosaved in the browser's local storage. Use **Save project** to export a portable `.satisfy.json` file, or **Open project** to import one. Project files currently store the Ring Breaker settings: duration, ring count, simulation speed and color palette.
+
+## CI
+
+GitHub Actions runs workspace typechecking and the production build on pushes and pull requests to `main`.
