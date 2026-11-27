@@ -2,22 +2,22 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RingBreakerScene, type RingPalette } from '@satisfy/simulations';
 
-interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; }
+interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; ringThickness: number; }
 
-export function SceneViewport({ playing, resetToken, ringCount, speed, palette }: Props) {
+export function SceneViewport({ playing, resetToken, ringCount, speed, palette, ringThickness }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<RingBreakerScene | null>(null);
   const playingRef = useRef(playing);
   const resetRef = useRef(resetToken);
-  const optionsRef = useRef({ ringCount, speed, palette });
+  const optionsRef = useRef({ ringCount, speed, palette, ringThickness });
 
   playingRef.current = playing;
   resetRef.current = resetToken;
-  optionsRef.current = { ringCount, speed, palette };
+  optionsRef.current = { ringCount, speed, palette, ringThickness };
 
   useEffect(() => {
     if (!host.current) return;
-    const scene = new RingBreakerScene({ ringCount, ballSpeed: speed, palette });
+    const scene = new RingBreakerScene({ ringCount, ballSpeed: speed, palette, ringThickness });
     sceneRef.current = scene;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -45,9 +45,9 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette }
       last = now;
 
       const next = optionsRef.current;
-      if (next.ringCount !== seenOptions.ringCount || next.palette !== seenOptions.palette) {
-        scene.updateOptions({ ringCount: next.ringCount, palette: next.palette });
-        seenOptions = { ...seenOptions, ringCount: next.ringCount, palette: next.palette };
+      if (next.ringCount !== seenOptions.ringCount || next.palette !== seenOptions.palette || next.ringThickness !== seenOptions.ringThickness) {
+        scene.updateOptions({ ringCount: next.ringCount, palette: next.palette, ringThickness: next.ringThickness });
+        seenOptions = { ...seenOptions, ringCount: next.ringCount, palette: next.palette, ringThickness: next.ringThickness };
       }
       if (next.speed !== seenOptions.speed) {
         scene.updateOptions({ ballSpeed: next.speed });
