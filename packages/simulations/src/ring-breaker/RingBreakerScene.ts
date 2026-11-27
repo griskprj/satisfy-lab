@@ -28,8 +28,8 @@ export class RingBreakerScene {
   private options: RingBreakerOptions;
   private readonly ballRadius = 0.17;
   private ballScale = 1;
-  private readonly gravity = 8.2;
-  private readonly bounceSpeed = 5.0;
+  private readonly gravity = 10.5;
+  private readonly bounceSpeed = 6.8;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
   private readonly ballVelocity = new THREE.Vector2(0, 0);
   private accumulator = 0;
@@ -228,7 +228,7 @@ export class RingBreakerScene {
     }
 
     // Small air drag; gravity remains dominant so the ball visibly falls.
-    this.ballVelocity.multiplyScalar(Math.exp(-0.025 * dt));
+    this.ballVelocity.multiplyScalar(Math.exp(-0.008 * dt));
     this.ball.rotation.x += dt * 3.4;
     this.ball.rotation.y += dt * 2.1;
     this.ball.rotation.z += dt * 2.8;
