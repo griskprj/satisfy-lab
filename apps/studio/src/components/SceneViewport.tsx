@@ -47,7 +47,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette }
       const next = optionsRef.current;
       if (next.ringCount !== seenOptions.ringCount || next.palette !== seenOptions.palette) {
         scene.updateOptions({ ringCount: next.ringCount, palette: next.palette });
-        seenOptions = { ...next };
+        seenOptions = { ...seenOptions, ringCount: next.ringCount, palette: next.palette };
       }
       if (next.speed !== seenOptions.speed) {
         scene.updateOptions({ ballSpeed: next.speed });
