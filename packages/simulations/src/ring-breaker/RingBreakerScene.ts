@@ -27,6 +27,7 @@ export class RingBreakerScene {
   private running = true;
   private options: RingBreakerOptions;
   private readonly ballRadius = 0.17;
+  private ballScale = 1;
   private readonly gravity = 6.4;
   private readonly bounceSpeed = 3.2;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
@@ -200,6 +201,9 @@ export class RingBreakerScene {
       const relativeVy = this.ballVelocity.y - surfaceVy;
       const outwardSpeed = relativeVx * nx + relativeVy * ny;
 
+      // Add a subtle squash-free size pulse on every solid ring impact.
+      this.ballScale = 1.07;
+
       // Move the ball back to the inner contact surface before applying the impulse.
       this.ball.position.x = nx * (contactRadius - 0.008);
       this.ball.position.y = ny * (contactRadius - 0.008);
@@ -224,6 +228,8 @@ export class RingBreakerScene {
 
     // Small air drag; gravity remains dominant so the ball visibly falls.
     this.ballVelocity.multiplyScalar(Math.exp(-0.025 * dt));
+    this.ballScale = 1 + (this.ballScale - 1) * Math.exp(-12 * dt);
+    this.ball.scale.setScalar(this.ballScale);
     this.ball.rotation.x += dt * 3.4;
     this.ball.rotation.y += dt * 2.1;
     this.ball.rotation.z += dt * 2.8;
@@ -280,6 +286,8 @@ export class RingBreakerScene {
     this.ballVelocity.set(0, 0);
     this.ball.position.set(0, 0.38, 0.18);
     this.ball.rotation.set(0, 0, 0);
+    this.ballScale = 1;
+    this.ball.scale.setScalar(1);
     this.rings.forEach(r => { r.popped = false; r.group.visible = true; });
     this.disposeParticles();
     this.disposeFragments();
