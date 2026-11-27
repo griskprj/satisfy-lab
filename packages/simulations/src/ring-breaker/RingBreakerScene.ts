@@ -66,8 +66,8 @@ export class RingBreakerScene {
     const colors = PALETTES[this.options.palette];
     for (let i = 0; i < this.options.ringCount; i++) {
       const group = new THREE.Group();
-      const radius = override.radius ?? (1.05 + i * 0.58);
       const override = this.options.ringOverrides[i] ?? {};
+      const radius = override.radius ?? (1.05 + i * 0.58);
       const color = new THREE.Color(override.color ?? colors[i % colors.length]);
       const thickness = override.thickness ?? this.options.ringThickness;
       const gapAngle = override.gapAngle ?? this.options.gapAngle;
