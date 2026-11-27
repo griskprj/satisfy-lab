@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 export type RingPalette = 'violet' | 'ice' | 'fire' | 'mono' | 'pastel';
 export type RingDirection = 'alternating' | 'clockwise' | 'counterclockwise';
-export interface RingOverride { gapAngle?: number; thickness?: number; speedMultiplier?: number; direction?: RingDirection; color?: string; }
+export interface RingOverride { radius?: number; gapAngle?: number; thickness?: number; speedMultiplier?: number; direction?: RingDirection; color?: string; }
 export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; ringThickness: number; ringRotationSpeed: number; ringDirection: RingDirection; ringOverrides: RingOverride[]; }
 const PALETTES: Record<RingPalette, string[]> = {
   violet: ['#a78bfa', '#67e8f9', '#f0abfc', '#fbbf24'],
@@ -56,7 +56,8 @@ export class RingBreakerScene {
   }
 
   private fitCamera() {
-    const outerRadius = 1.05 + (this.options.ringCount - 1) * 0.58 + 0.8;
+    const configuredOuterRadius = Math.max(...Array.from({ length: this.options.ringCount }, (_, i) => this.options.ringOverrides[i]?.radius ?? (1.05 + i * 0.58)));
+    const outerRadius = configuredOuterRadius + 0.8;
     this.camera.position.z = Math.max(17, outerRadius * 3.2);
     this.camera.updateProjectionMatrix();
   }
@@ -65,7 +66,7 @@ export class RingBreakerScene {
     const colors = PALETTES[this.options.palette];
     for (let i = 0; i < this.options.ringCount; i++) {
       const group = new THREE.Group();
-      const radius = 1.05 + i * 0.58;
+      const radius = override.radius ?? (1.05 + i * 0.58);
       const override = this.options.ringOverrides[i] ?? {};
       const color = new THREE.Color(override.color ?? colors[i % colors.length]);
       const thickness = override.thickness ?? this.options.ringThickness;
