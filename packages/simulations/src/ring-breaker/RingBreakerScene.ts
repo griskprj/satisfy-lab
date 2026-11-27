@@ -15,6 +15,7 @@ const wrapAngle = (a: number) => ((a % TAU) + TAU) % TAU;
 interface RingData { group: THREE.Group; radius: number; speed: number; popped: boolean; color: THREE.Color; }
 interface Particle { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; maxLife: number; }
 interface RingFragment { mesh: THREE.Mesh; velocity: THREE.Vector3; spin: number; life: number; maxLife: number; }
+
 export class RingBreakerScene {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 9 / 16, 0.1, 100);
@@ -25,11 +26,14 @@ export class RingBreakerScene {
   private elapsed = 0;
   private running = true;
   private options: RingBreakerOptions;
-  private radialVelocity = 2.15;
-  private angle = Math.PI * 0.5;
-  private angularVelocity = 0.72;
   private readonly ballRadius = 0.17;
+  private readonly ringTubeRadius = 0.045;
+  private readonly gravity = 5.8;
+  private readonly restitution = 0.58;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
+  private readonly ballVelocity = new THREE.Vector2(0, 0);
+  private accumulator = 0;
+  private readonly fixedStep = 1 / 120;
 
   constructor(options: Partial<RingBreakerOptions> = {}) {
     this.options = { ...DEFAULTS, ...options };
@@ -46,20 +50,22 @@ export class RingBreakerScene {
     this.scene.add(this.ball);
     this.buildRings();
     this.fitCamera();
-    this.placeBall();
+    this.reset();
   }
+
   private fitCamera() {
     const outerRadius = 1.05 + (this.options.ringCount - 1) * 0.58 + 0.8;
     this.camera.position.z = Math.max(17, outerRadius * 3.2);
     this.camera.updateProjectionMatrix();
   }
+
   private buildRings() {
     const colors = PALETTES[this.options.palette];
     for (let i = 0; i < this.options.ringCount; i++) {
       const group = new THREE.Group();
       const radius = 1.05 + i * 0.58;
       const color = new THREE.Color(colors[i % colors.length]);
-      const geometry = new THREE.TorusGeometry(radius, 0.045, 12, 220, TAU - this.options.gapAngle);
+      const geometry = new THREE.TorusGeometry(radius, this.ringTubeRadius, 12, 220, TAU - this.options.gapAngle);
       const material = new THREE.MeshStandardMaterial({ color, metalness: 0.58, roughness: 0.24, emissive: color, emissiveIntensity: 0.22 });
       group.add(new THREE.Mesh(geometry, material));
       group.rotation.z = i * 0.71;
@@ -67,11 +73,7 @@ export class RingBreakerScene {
       this.rings.push({ group, radius, speed: (i % 2 ? -1 : 1) * (0.24 + i * 0.035), popped: false, color });
     }
   }
-  private placeBall() {
-    const radius = this.ball.position.length() || 0.22;
-    this.ball.position.set(Math.cos(this.angle) * radius, Math.sin(this.angle) * radius, 0.18 + Math.sin(this.elapsed * 8) * 0.035);
-    this.ball.rotation.set(this.elapsed * 3.4, this.elapsed * 2.1, this.elapsed * 2.8);
-  }
+
   private disposeParticles() {
     for (const p of this.particles) {
       this.scene.remove(p.mesh);
@@ -79,6 +81,7 @@ export class RingBreakerScene {
     }
     this.particles = [];
   }
+
   private disposeFragments() {
     for (const fragment of this.fragments) {
       this.scene.remove(fragment.mesh);
@@ -87,6 +90,7 @@ export class RingBreakerScene {
     }
     this.fragments = [];
   }
+
   private rebuildRings() {
     for (const ring of this.rings) {
       this.scene.remove(ring.group);
@@ -105,6 +109,7 @@ export class RingBreakerScene {
     this.fitCamera();
     this.reset();
   }
+
   updateOptions(patch: Partial<RingBreakerOptions>) {
     const next = { ...this.options, ...patch };
     const ringsChanged = next.ringCount !== this.options.ringCount
@@ -113,10 +118,11 @@ export class RingBreakerScene {
     this.options = next;
     if (ringsChanged) this.rebuildRings();
   }
+
   private burst(ring: RingData) {
     ring.popped = true;
     ring.group.visible = false;
-    // Break the visible arc into independent pieces with outward and tangential impulse.
+    const ballAngle = Math.atan2(this.ball.position.y, this.ball.position.x);
     const solidArc = TAU - this.options.gapAngle;
     const segmentCount = 12;
     for (let i = 0; i < segmentCount; i++) {
@@ -142,7 +148,7 @@ export class RingBreakerScene {
     }
 
     for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * TAU + this.angle * 0.3;
+      const a = (i / 24) * TAU + ballAngle * 0.3;
       const material = new THREE.MeshStandardMaterial({ color: ring.color, emissive: ring.color, emissiveIntensity: 0.8, roughness: 0.3 });
       const mesh = new THREE.Mesh(this.particleGeometry, material);
       mesh.position.set(Math.cos(a) * ring.radius, Math.sin(a) * ring.radius, 0.12);
@@ -151,38 +157,71 @@ export class RingBreakerScene {
       this.particles.push({ mesh, velocity: new THREE.Vector3(Math.cos(a) * impulse, Math.sin(a) * impulse, ((i % 5) - 2) * 0.22), life: 1.25, maxLife: 1.25 });
     }
   }
-  update(deltaSeconds: number) {
-    if (!this.running) return;
-    const dt = Math.min(deltaSeconds, 0.04) * this.options.ballSpeed;
+
+  private step(dt: number) {
     this.elapsed += dt;
     for (const ring of this.rings) if (!ring.popped) ring.group.rotation.z += ring.speed * dt;
-    const oldRadius = this.ball.position.length();
-    let nextRadius = oldRadius + this.radialVelocity * dt;
-    this.angle += this.angularVelocity * dt;
+
+    // Real Cartesian motion: gravity accelerates the ball downwards.
+    this.ballVelocity.y -= this.gravity * dt;
+    this.ball.position.x += this.ballVelocity.x * dt;
+    this.ball.position.y += this.ballVelocity.y * dt;
+
+    // Each intact ring is a circular wall. The rotating opening is the only exit.
     for (const ring of this.rings) {
-      if (ring.popped || this.radialVelocity <= 0) continue;
-      const contactRadius = ring.radius - this.ballRadius - 0.045;
-      if (oldRadius < contactRadius && nextRadius >= contactRadius) {
-        const localAngle = wrapAngle(this.angle - ring.group.rotation.z);
-        const gapCenter = wrapAngle(TAU - this.options.gapAngle * 0.5);
-        const delta = Math.min(wrapAngle(localAngle - gapCenter), wrapAngle(gapCenter - localAngle));
-        if (delta < this.options.gapAngle * 0.5 - 0.035) this.burst(ring);
-        else {
-          nextRadius = contactRadius - 0.015;
-          this.radialVelocity = -Math.max(1.7, Math.abs(this.radialVelocity) * 0.88);
-          this.angularVelocity += (delta < Math.PI ? 0.42 : -0.42);
-        }
+      if (ring.popped) continue;
+      const dx = this.ball.position.x;
+      const dy = this.ball.position.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      const contactRadius = ring.radius - this.ballRadius - this.ringTubeRadius;
+      if (distance < contactRadius) continue;
+
+      const angle = wrapAngle(Math.atan2(dy, dx) - ring.group.rotation.z);
+      const gapStart = TAU - this.options.gapAngle;
+      const insideGap = angle >= gapStart || angle <= 0.025;
+      if (insideGap) {
+        this.burst(ring);
+        continue;
+      }
+
+      const nx = dx / Math.max(distance, 0.0001);
+      const ny = dy / Math.max(distance, 0.0001);
+      // Velocity of the rotating ring surface at the contact point.
+      const surfaceVx = -ring.speed * dy;
+      const surfaceVy = ring.speed * dx;
+      let relativeVx = this.ballVelocity.x - surfaceVx;
+      let relativeVy = this.ballVelocity.y - surfaceVy;
+      const outwardSpeed = relativeVx * nx + relativeVy * ny;
+
+      // Keep the sphere just inside the wall to prevent tunnelling and jitter.
+      this.ball.position.x = nx * (contactRadius - 0.006);
+      this.ball.position.y = ny * (contactRadius - 0.006);
+
+      if (outwardSpeed > 0) {
+        relativeVx -= (1 + this.restitution) * outwardSpeed * nx;
+        relativeVy -= (1 + this.restitution) * outwardSpeed * ny;
+        // Mild tangential friction transfers some rotation into the ball.
+        const tangentSpeed = relativeVx * -ny + relativeVy * nx;
+        relativeVx += ny * tangentSpeed * 0.035;
+        relativeVy -= nx * tangentSpeed * 0.035;
+        this.ballVelocity.x = relativeVx + surfaceVx;
+        this.ballVelocity.y = relativeVy + surfaceVy;
       }
     }
+
+    // Small air drag; gravity remains dominant so the ball visibly falls.
+    this.ballVelocity.multiplyScalar(Math.exp(-0.025 * dt));
+    this.ball.rotation.x += dt * 3.4;
+    this.ball.rotation.y += dt * 2.1;
+    this.ball.rotation.z += dt * 2.8;
+    this.ball.position.z = 0.18;
+
+    // Once all rings are passed, reset the course and let the next run begin.
     const outer = 1.05 + (this.options.ringCount - 1) * 0.58 + 0.8;
-    if (nextRadius > outer) {
-      nextRadius = 0.22; this.radialVelocity = 2.15;
-      this.angle = wrapAngle(this.angle + Math.PI * 0.73);
-      this.rings.forEach(r => { r.popped = false; r.group.visible = true; });
+    if (this.ball.position.length() > outer) {
+      this.reset();
     }
-    if (nextRadius < 0.2) { nextRadius = 0.2; this.radialVelocity = Math.abs(this.radialVelocity); }
-    this.ball.position.set(Math.cos(this.angle) * nextRadius, Math.sin(this.angle) * nextRadius, 0.18 + Math.sin(this.elapsed * 8) * 0.035);
-    this.ball.rotation.set(this.elapsed * 3.4, this.elapsed * 2.1, this.elapsed * 2.8);
+
     for (let i = this.fragments.length - 1; i >= 0; i--) {
       const fragment = this.fragments[i];
       fragment.life -= dt;
@@ -206,15 +245,33 @@ export class RingBreakerScene {
       if (p.life <= 0) { this.scene.remove(p.mesh); (p.mesh.material as THREE.Material).dispose(); this.particles.splice(i, 1); }
     }
   }
+
+  update(deltaSeconds: number) {
+    if (!this.running) return;
+    this.accumulator += Math.min(deltaSeconds, 0.05) * this.options.ballSpeed;
+    let steps = 0;
+    while (this.accumulator >= this.fixedStep && steps < 8) {
+      this.step(this.fixedStep);
+      this.accumulator -= this.fixedStep;
+      steps++;
+    }
+    if (steps === 8) this.accumulator = 0;
+  }
+
   play() { this.running = true; }
   pause() { this.running = false; }
+
   reset() {
-    this.elapsed = 0; this.angle = Math.PI * 0.5; this.radialVelocity = 2.15; this.angularVelocity = 0.72;
-    this.ball.position.set(0, 0.22, 0.18);
+    this.elapsed = 0;
+    this.accumulator = 0;
+    this.ballVelocity.set(0, 0);
+    this.ball.position.set(0, 0.38, 0.18);
+    this.ball.rotation.set(0, 0, 0);
     this.rings.forEach(r => { r.popped = false; r.group.visible = true; });
     this.disposeParticles();
     this.disposeFragments();
   }
+
   dispose() {
     this.disposeParticles();
     this.disposeFragments();
