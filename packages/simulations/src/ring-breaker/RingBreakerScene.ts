@@ -28,8 +28,8 @@ export class RingBreakerScene {
   private options: RingBreakerOptions;
   private readonly ballRadius = 0.17;
   private ballScale = 1;
-  private readonly gravity = 6.4;
-  private readonly bounceSpeed = 3.2;
+  private readonly gravity = 8.2;
+  private readonly bounceSpeed = 5.0;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
   private readonly ballVelocity = new THREE.Vector2(0, 0);
   private accumulator = 0;
@@ -68,7 +68,7 @@ export class RingBreakerScene {
       const geometry = new THREE.TorusGeometry(radius, this.options.ringThickness, 12, 220, TAU - this.options.gapAngle);
       const material = new THREE.MeshStandardMaterial({ color, metalness: 0.58, roughness: 0.24, emissive: color, emissiveIntensity: 0.22 });
       group.add(new THREE.Mesh(geometry, material));
-      group.rotation.z = i * 0.71;
+      group.rotation.z = 0;
       this.scene.add(group);
       this.rings.push({ group, radius, speed: (i % 2 ? -1 : 1) * (0.72 + i * 0.11), popped: false, color });
     }
