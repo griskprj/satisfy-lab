@@ -12,14 +12,27 @@ const simulations = [
   { id: 'liquid', name: 'Liquid Lab', category: 'FLUIDS', icon: '◌', ready: false },
 ];
 function App() {
+  const [projectSeed] = useState(() => {
+    try {
+      const raw = localStorage.getItem('satisfy-lab:project:v1');
+      if (raw) {
+        const value = JSON.parse(raw);
+        const s = value.settings;
+        if (value.format === 'satisfy-lab-project' && value.version === 1 && value.simulation === 'ring-breaker' && s &&
+            typeof value.name === 'string' && Number.isFinite(s.duration) && Number.isFinite(s.rings) && Number.isFinite(s.speed) &&
+            ['violet', 'ice', 'fire', 'mono', 'pastel'].includes(s.palette)) return value;
+      }
+    } catch { /* Start with a clean project when local data is invalid. */ }
+    return { name: 'Untitled project', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet' } };
+  });
   const [playing, setPlaying] = useState(true);
   const [resetToken, setResetToken] = useState(0);
   const [active, setActive] = useState('rings');
-  const [projectName, setProjectName] = useState('Untitled project');
-  const [duration, setDuration] = useState(20);
-  const [rings, setRings] = useState(7);
-  const [speed, setSpeed] = useState(1);
-  const [palette, setPalette] = useState<RingPalette>('violet');
+  const [projectName, setProjectName] = useState(projectSeed.name);
+  const [duration, setDuration] = useState(projectSeed.settings.duration);
+  const [rings, setRings] = useState(projectSeed.settings.rings);
+  const [speed, setSpeed] = useState(projectSeed.settings.speed);
+  const [palette, setPalette] = useState<RingPalette>(projectSeed.settings.palette as RingPalette);
   const [saveError, setSaveError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const project = { format: 'satisfy-lab-project', version: 1, name: projectName, simulation: 'ring-breaker', settings: { duration, rings, speed, palette } };
@@ -42,7 +55,7 @@ function App() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Aperture size={21}/></div><div><div className="brand-name">SATISFY<span>LAB</span></div><div className="brand-sub">PROCEDURAL VIDEO STUDIO</div></div></div>
-      <button className="new-project"><Plus size={16}/> New project <span>⌘ N</span></button>
+      <button className="new-project" onClick={() => { setProjectName("Untitled project"); setDuration(20); setRings(7); setSpeed(1); setPalette("violet"); setPlaying(true); setResetToken(value => value + 1); }}><Plus size={16}/> New project <span>Ctrl N</span></button>
       <div className="nav-caption">WORKSPACE</div><button className="nav-item active"><Clapperboard size={16}/> Studio</button><button className="nav-item" onClick={() => fileInput.current?.click()}><FolderOpen size={16}/> Open project</button><button className="nav-item" onClick={saveProjectFile}><Layers3 size={16}/> Save project</button><input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={event => void openProjectFile(event.target.files?.[0])}/>
       <div className="nav-caption sim-caption">SIMULATION LIBRARY <span>06</span></div>
       <div className="simulation-list">{simulations.map(s => <button key={s.id} onClick={() => s.ready && setActive(s.id)} className={`simulation-item ${active === s.id ? 'selected' : ''} ${!s.ready ? 'locked' : ''}`}><span className="sim-icon">{s.icon}</span><span className="sim-name">{s.name}</span>{s.ready ? <span className="sim-status"/> : <span className="soon">SOON</span>}</button>)}</div>
