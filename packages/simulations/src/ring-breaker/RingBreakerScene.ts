@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export type RingPalette = 'violet' | 'ice' | 'fire' | 'mono' | 'pastel';
-export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; }
+export interface RingBreakerOptions { ringCount: number; ballSpeed: number; gapAngle: number; palette: RingPalette; ringThickness: number; }
 const PALETTES: Record<RingPalette, string[]> = {
   violet: ['#a78bfa', '#67e8f9', '#f0abfc', '#fbbf24'],
   ice: ['#a5f3fc', '#38bdf8', '#818cf8', '#e0f2fe'],
@@ -9,7 +9,7 @@ const PALETTES: Record<RingPalette, string[]> = {
   mono: ['#f8fafc', '#cbd5e1', '#94a3b8', '#64748b'],
   pastel: ['#f9a8d4', '#c4b5fd', '#a5f3fc', '#fde68a'],
 };
-const DEFAULTS: RingBreakerOptions = { ringCount: 7, ballSpeed: 1, gapAngle: Math.PI / 3.2, palette: 'violet' };
+const DEFAULTS: RingBreakerOptions = { ringCount: 7, ballSpeed: 1, gapAngle: Math.PI / 3.2, palette: 'violet', ringThickness: 0.045 };
 const TAU = Math.PI * 2;
 const wrapAngle = (a: number) => ((a % TAU) + TAU) % TAU;
 interface RingData { group: THREE.Group; radius: number; speed: number; popped: boolean; color: THREE.Color; }
@@ -27,12 +27,8 @@ export class RingBreakerScene {
   private running = true;
   private options: RingBreakerOptions;
   private readonly ballRadius = 0.17;
-  private readonly ringTubeRadius = 0.045;
   private readonly gravity = 6.4;
   private readonly restitution = 0.82;
-  private bounceCount = 0;
-  private readonly restitutionIncreasePerBounce = 0.025;
-  private readonly maxRestitution = 1.12;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
   private readonly ballVelocity = new THREE.Vector2(0, 0);
   private accumulator = 0;
@@ -68,12 +64,12 @@ export class RingBreakerScene {
       const group = new THREE.Group();
       const radius = 1.05 + i * 0.58;
       const color = new THREE.Color(colors[i % colors.length]);
-      const geometry = new THREE.TorusGeometry(radius, this.ringTubeRadius, 12, 220, TAU - this.options.gapAngle);
+      const geometry = new THREE.TorusGeometry(radius, this.options.ringThickness, 12, 220, TAU - this.options.gapAngle);
       const material = new THREE.MeshStandardMaterial({ color, metalness: 0.58, roughness: 0.24, emissive: color, emissiveIntensity: 0.22 });
       group.add(new THREE.Mesh(geometry, material));
       group.rotation.z = i * 0.71;
       this.scene.add(group);
-      this.rings.push({ group, radius, speed: (i % 2 ? -1 : 1) * (0.24 + i * 0.035), popped: false, color });
+      this.rings.push({ group, radius, speed: (i % 2 ? -1 : 1) * (0.72 + i * 0.11), popped: false, color });
     }
   }
 
@@ -117,7 +113,8 @@ export class RingBreakerScene {
     const next = { ...this.options, ...patch };
     const ringsChanged = next.ringCount !== this.options.ringCount
       || next.gapAngle !== this.options.gapAngle
-      || next.palette !== this.options.palette;
+      || next.palette !== this.options.palette
+      || next.ringThickness !== this.options.ringThickness;
     this.options = next;
     if (ringsChanged) this.rebuildRings();
   }
@@ -132,7 +129,7 @@ export class RingBreakerScene {
       const segmentArc = (solidArc / segmentCount) * 0.88;
       const localMid = ((i + 0.5) / segmentCount) * solidArc;
       const worldMid = localMid + ring.group.rotation.z;
-      const geometry = new THREE.TorusGeometry(ring.radius, 0.052, 10, 20, segmentArc);
+      const geometry = new THREE.TorusGeometry(ring.radius, this.options.ringThickness * 1.12, 10, 20, segmentArc);
       geometry.translate(-ring.radius * Math.cos(segmentArc * 0.5), -ring.radius * Math.sin(segmentArc * 0.5), 0);
       const material = new THREE.MeshStandardMaterial({
         color: ring.color, emissive: ring.color, emissiveIntensity: 0.65,
@@ -179,7 +176,7 @@ export class RingBreakerScene {
       const dx = this.ball.position.x;
       const dy = this.ball.position.y;
       const distance = Math.hypot(dx, dy);
-      const contactRadius = ring.radius - this.ballRadius - this.ringTubeRadius;
+      const contactRadius = ring.radius - this.ballRadius - this.options.ringThickness;
       const previousDistance = Math.hypot(previousX, previousY);
 
       // Only resolve a new outward crossing; this avoids repeatedly bouncing a ball
@@ -197,13 +194,6 @@ export class RingBreakerScene {
         continue;
       }
 
-      // Each solid-wall contact makes the next bounce stronger.
-      this.bounceCount++;
-      const currentRestitution = Math.min(
-        this.maxRestitution,
-        this.restitution + (this.bounceCount - 1) * this.restitutionIncreasePerBounce,
-      );
-
       // Velocity of the rotating ring surface at the contact point.
       const surfaceVx = -ring.speed * this.ball.position.y;
       const surfaceVy = ring.speed * this.ball.position.x;
@@ -216,7 +206,7 @@ export class RingBreakerScene {
       this.ball.position.y = ny * (contactRadius - 0.008);
 
       if (outwardSpeed > 0) {
-        const impulse = (1 + currentRestitution) * outwardSpeed;
+        const impulse = (1 + this.restitution) * outwardSpeed;
         this.ballVelocity.x -= impulse * nx;
         this.ballVelocity.y -= impulse * ny;
 
@@ -308,7 +298,6 @@ export class RingBreakerScene {
     this.elapsed = 0;
     this.accumulator = 0;
     this.ballVelocity.set(0, 0);
-    this.bounceCount = 0;
     this.ball.position.set(0, 0.38, 0.18);
     this.ball.rotation.set(0, 0, 0);
     this.rings.forEach(r => { r.popped = false; r.group.visible = true; });
