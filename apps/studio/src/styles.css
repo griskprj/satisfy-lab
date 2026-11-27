@@ -7,3 +7,6 @@
 
 /* Ring direction selector */
 .ring-direction-select{width:100%;height:34px;border:1px solid #30303d;background:#151620;border-radius:6px;padding:0 9px;color:#d1cedb;font:10px Manrope,Inter,system-ui,sans-serif;outline:none}.ring-direction-select:focus{border-color:#8d6be4;box-shadow:0 0 0 2px #8d6be433}.ring-direction-select option{background:#151620;color:#e9e8f0}
+
+/* Per-ring inspector controls */
+.ring-custom-panel{margin-top:20px;padding-top:16px;border-top:1px solid #242530}.ring-color-row{display:flex;align-items:center;gap:10px}.ring-color-row input[type=color]{width:34px;height:30px;padding:2px;border:1px solid #30303d;border-radius:6px;background:#151620;cursor:pointer}.ring-reset-btn{height:30px;padding:0 9px;border:1px solid #343140;border-radius:6px;background:#171620;color:#aaa5bb;font:8px 'DM Mono',monospace;letter-spacing:.4px}.ring-reset-btn:hover{border-color:#8d6be4;color:#d8caff}
