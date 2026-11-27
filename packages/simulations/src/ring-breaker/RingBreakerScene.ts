@@ -28,8 +28,8 @@ export class RingBreakerScene {
   private options: RingBreakerOptions;
   private readonly ballRadius = 0.17;
   private readonly ringTubeRadius = 0.045;
-  private readonly gravity = 5.8;
-  private readonly restitution = 0.58;
+  private readonly gravity = 6.4;
+  private readonly restitution = 0.82;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
   private readonly ballVelocity = new THREE.Vector2(0, 0);
   private accumulator = 0;
@@ -162,50 +162,78 @@ export class RingBreakerScene {
     this.elapsed += dt;
     for (const ring of this.rings) if (!ring.popped) ring.group.rotation.z += ring.speed * dt;
 
-    // Real Cartesian motion: gravity accelerates the ball downwards.
+    // Integrate gravity and remember the previous position for swept wall contacts.
+    const previousX = this.ball.position.x;
+    const previousY = this.ball.position.y;
+    const previousVelocityY = this.ballVelocity.y;
     this.ballVelocity.y -= this.gravity * dt;
     this.ball.position.x += this.ballVelocity.x * dt;
     this.ball.position.y += this.ballVelocity.y * dt;
 
-    // Each intact ring is a circular wall. The rotating opening is the only exit.
+    // Treat each intact ring as a solid circular wall with a rotating opening.
     for (const ring of this.rings) {
       if (ring.popped) continue;
       const dx = this.ball.position.x;
       const dy = this.ball.position.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
+      const distance = Math.hypot(dx, dy);
       const contactRadius = ring.radius - this.ballRadius - this.ringTubeRadius;
-      if (distance < contactRadius) continue;
+      const previousDistance = Math.hypot(previousX, previousY);
 
-      const angle = wrapAngle(Math.atan2(dy, dx) - ring.group.rotation.z);
+      // Only resolve a new outward crossing; this avoids repeatedly bouncing a ball
+      // that is already travelling back toward the centre after a valid impact.
+      if (distance < contactRadius || previousDistance > contactRadius) continue;
+
+      const nx = dx / Math.max(distance, 0.0001);
+      const ny = dy / Math.max(distance, 0.0001);
+      const angle = wrapAngle(Math.atan2(ny, nx) - ring.group.rotation.z);
       const gapStart = TAU - this.options.gapAngle;
       const insideGap = angle >= gapStart || angle <= 0.025;
+
       if (insideGap) {
         this.burst(ring);
         continue;
       }
 
-      const nx = dx / Math.max(distance, 0.0001);
-      const ny = dy / Math.max(distance, 0.0001);
       // Velocity of the rotating ring surface at the contact point.
-      const surfaceVx = -ring.speed * dy;
-      const surfaceVy = ring.speed * dx;
-      let relativeVx = this.ballVelocity.x - surfaceVx;
-      let relativeVy = this.ballVelocity.y - surfaceVy;
+      const surfaceVx = -ring.speed * this.ball.position.y;
+      const surfaceVy = ring.speed * this.ball.position.x;
+      const relativeVx = this.ballVelocity.x - surfaceVx;
+      const relativeVy = this.ballVelocity.y - surfaceVy;
       const outwardSpeed = relativeVx * nx + relativeVy * ny;
 
-      // Keep the sphere just inside the wall to prevent tunnelling and jitter.
-      this.ball.position.x = nx * (contactRadius - 0.006);
-      this.ball.position.y = ny * (contactRadius - 0.006);
+      // Move the ball back to the inner contact surface before applying the impulse.
+      this.ball.position.x = nx * (contactRadius - 0.008);
+      this.ball.position.y = ny * (contactRadius - 0.008);
 
       if (outwardSpeed > 0) {
-        relativeVx -= (1 + this.restitution) * outwardSpeed * nx;
-        relativeVy -= (1 + this.restitution) * outwardSpeed * ny;
-        // Mild tangential friction transfers some rotation into the ball.
-        const tangentSpeed = relativeVx * -ny + relativeVy * nx;
-        relativeVx += ny * tangentSpeed * 0.035;
-        relativeVy -= nx * tangentSpeed * 0.035;
-        this.ballVelocity.x = relativeVx + surfaceVx;
-        this.ballVelocity.y = relativeVy + surfaceVy;
+        const impulse = (1 + this.restitution) * outwardSpeed;
+        this.ballVelocity.x -= impulse * nx;
+        this.ballVelocity.y -= impulse * ny;
+
+        // Friction removes a little tangential energy without cancelling the bounce.
+        const tangentX = -ny;
+        const tangentY = nx;
+        const tangentSpeed = this.ballVelocity.x * tangentX + this.ballVelocity.y * tangentY;
+        const friction = 0.025;
+        this.ballVelocity.x -= tangentX * tangentSpeed * friction;
+        this.ballVelocity.y -= tangentY * tangentSpeed * friction;
+
+        // A tiny minimum rebound prevents near-zero-speed contacts from looking sticky.
+        const reboundSpeed = this.ballVelocity.x * nx + this.ballVelocity.y * ny;
+        if (reboundSpeed > -0.12) {
+          const extra = -0.12 - reboundSpeed;
+          this.ballVelocity.x += nx * extra;
+          this.ballVelocity.y += ny * extra;
+        }
+      } else if (previousVelocityY < 0 && ny < -0.35) {
+        // At the lower half of the ring, gravity presses the ball into the wall.
+        // Give it a small separating velocity if numerical drift left it resting there.
+        const separatingSpeed = this.ballVelocity.x * nx + this.ballVelocity.y * ny;
+        if (separatingSpeed > -0.12) {
+          const extra = -0.12 - separatingSpeed;
+          this.ballVelocity.x += nx * extra;
+          this.ballVelocity.y += ny * extra;
+        }
       }
     }
 
