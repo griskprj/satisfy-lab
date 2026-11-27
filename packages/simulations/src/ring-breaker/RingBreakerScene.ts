@@ -30,6 +30,9 @@ export class RingBreakerScene {
   private readonly ringTubeRadius = 0.045;
   private readonly gravity = 6.4;
   private readonly restitution = 0.82;
+  private bounceCount = 0;
+  private readonly restitutionIncreasePerBounce = 0.08;
+  private readonly maxRestitution = 1.55;
   private readonly particleGeometry = new THREE.SphereGeometry(0.035, 8, 8);
   private readonly ballVelocity = new THREE.Vector2(0, 0);
   private accumulator = 0;
@@ -194,6 +197,13 @@ export class RingBreakerScene {
         continue;
       }
 
+      // Each solid-wall contact makes the next bounce stronger.
+      this.bounceCount++;
+      const currentRestitution = Math.min(
+        this.maxRestitution,
+        this.restitution + (this.bounceCount - 1) * this.restitutionIncreasePerBounce,
+      );
+
       // Velocity of the rotating ring surface at the contact point.
       const surfaceVx = -ring.speed * this.ball.position.y;
       const surfaceVy = ring.speed * this.ball.position.x;
@@ -206,7 +216,7 @@ export class RingBreakerScene {
       this.ball.position.y = ny * (contactRadius - 0.008);
 
       if (outwardSpeed > 0) {
-        const impulse = (1 + this.restitution) * outwardSpeed;
+        const impulse = (1 + currentRestitution) * outwardSpeed;
         this.ballVelocity.x -= impulse * nx;
         this.ballVelocity.y -= impulse * ny;
 
@@ -293,6 +303,7 @@ export class RingBreakerScene {
     this.elapsed = 0;
     this.accumulator = 0;
     this.ballVelocity.set(0, 0);
+    this.bounceCount = 0;
     this.ball.position.set(0, 0.38, 0.18);
     this.ball.rotation.set(0, 0, 0);
     this.rings.forEach(r => { r.popped = false; r.group.visible = true; });
