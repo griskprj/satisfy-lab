@@ -14,7 +14,7 @@ type Fighter = {
   alive: boolean;
 };
 
-type Thread = { owner: number; anchor: THREE.Vector2; line: THREE.Line; anchorMesh: THREE.Mesh; captureCooldown: number };
+type Thread = { owner: number; anchor: THREE.Vector2; line: THREE.Line; anchorMesh: THREE.Mesh; captureCooldown: number; captured: boolean };
 
 const COLORS = [0x9b7bff, 0x42d9ce, 0xff668c, 0xffc857, 0x5da9ff, 0x8bd450];
 const ARENA_RADIUS = 4.35;
@@ -123,7 +123,7 @@ export class StringBattleScene {
         const anchorMesh = new THREE.Mesh(this.threadGeometry, new THREE.MeshBasicMaterial({ color: COLORS[owner] }));
         anchorMesh.position.set(anchor.x, anchor.y, 0.12);
         this.scene.add(line, anchorMesh);
-        this.threads.push({ owner, anchor, line, anchorMesh, captureCooldown: 0 });
+        this.threads.push({ owner, anchor, line, anchorMesh, captureCooldown: 0, captured: false });
       }
     }
     this.refreshThreadColors();
@@ -209,6 +209,7 @@ export class StringBattleScene {
 
     // Capture happens when a moving ball crosses another fighter's visible thread segment.
     for (const thread of this.threads) {
+      if (thread.captured) continue;
       thread.captureCooldown = Math.max(0, thread.captureCooldown - dt);
       if (thread.captureCooldown > 0) continue;
       const owner = this.fighters[thread.owner];
@@ -256,7 +257,8 @@ export class StringBattleScene {
   private captureThread(thread: Thread, newOwner: number) {
     if (thread.owner === newOwner) return;
     thread.owner = newOwner;
-    thread.captureCooldown = 0.28;
+    thread.captured = true;
+    thread.captureCooldown = 0;
     this.refreshThreadColors();
   }
 
