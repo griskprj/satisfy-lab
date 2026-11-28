@@ -53,6 +53,7 @@ function App() {
   const [renameValue, setRenameValue] = useState('');
   const [newProjectSimulation, setNewProjectSimulation] = useState<'rings' | 'string' | 'domino'>('rings');
   const [playing, setPlaying] = useState(true);
+  const [elapsedTime, setElapsedTime] = useState(0);
   const [resetToken, setResetToken] = useState(0);
   const [active, setActive] = useState(projectSeed.simulation === 'string' || projectSeed.simulation === 'domino' ? projectSeed.simulation : 'rings');
   const [dominoCount, setDominoCount] = useState(projectSeed.settings.dominoCount ?? 28);
@@ -81,7 +82,7 @@ function App() {
     const id = `project-${Date.now()}`;
     const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation, settings: { duration: defaultDuration, rings: 7, speed: 1, palette: defaultPalette, ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [], threadsPerBall: 4, battleSpeed: 1, battleBallCount: 3, dominoCount: 28, dominoSpacing: 0.34, dominoForce: 1.25 }, updatedAt: Date.now() };
     setProjectLibrary(current => [fresh, ...current]);
-    setActiveProjectId(id); setProjectName(fresh.name); setDuration(defaultDuration); setRings(7); setSpeed(1); setPalette(defaultPalette); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive(simulation); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
+    setActiveProjectId(id); setProjectName(fresh.name); setElapsedTime(0); setDuration(defaultDuration); setRings(7); setSpeed(1); setPalette(defaultPalette); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive(simulation); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
   };
   const loadProject = (item: any) => {
     const settings = item.settings || {};
@@ -91,7 +92,7 @@ function App() {
     setRingDirection(settings.ringDirection ?? 'alternating'); setRingOverrides(Array.isArray(settings.ringOverrides) ? settings.ringOverrides : []);
     setThreadsPerBall(settings.threadsPerBall ?? 4); setBattleSpeed(settings.battleSpeed ?? 1); setBattleBallCount(settings.battleBallCount ?? 3);
     setDominoCount(settings.dominoCount ?? 28); setDominoSpacing(settings.dominoSpacing ?? 0.34); setDominoForce(settings.dominoForce ?? 1.25);
-    setSelectedRing(0); setActive(['rings', 'string', 'domino'].includes(item.simulation) ? item.simulation : 'rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
+    setSelectedRing(0); setElapsedTime(0); setActive(['rings', 'string', 'domino'].includes(item.simulation) ? item.simulation : 'rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
   };
   const duplicateProject = (item: any) => {
     const copy = { ...item, id: `project-${Date.now()}`, name: `${item.name || 'Untitled project'} copy`, updatedAt: Date.now(), settings: { ...item.settings, ringOverrides: [...(item.settings.ringOverrides || [])] } };
@@ -105,6 +106,19 @@ function App() {
     if (item.id === activeProjectId) loadProject(remaining[0]);
   };
   const updateSelectedRing = (patch: RingOverride) => setRingOverrides(current => { const next = [...current]; next[activeRingIndex] = { ...next[activeRingIndex], ...patch }; return next; });
+  useEffect(() => {
+    if (!playing) return;
+    const interval = window.setInterval(() => {
+      setElapsedTime(current => {
+        if (current >= duration - 0.1) {
+          setPlaying(false);
+          return duration;
+        }
+        return Math.min(duration, current + 0.1);
+      });
+    }, 100);
+    return () => window.clearInterval(interval);
+  }, [playing, duration]);
   useEffect(() => {
     localStorage.setItem('satisfy-lab:compact-ui:v1', String(compactUi));
     localStorage.setItem('satisfy-lab:shortcuts:v1', String(shortcutsEnabled));
@@ -198,7 +212,7 @@ function App() {
       </section> : <div className="workspace"><section className="center-column"><div className="section-heading"><div><div className="eyebrow">SCENE EDITOR / 001</div><h1>{active === "string" ? "String Battle" : active === "domino" ? "Domino Effect" : "Ring Breaker"} <span className="status-pill">EXPERIMENTAL</span></h1><p>{active === "string" ? "Elastic tether combat · Physics simulation" : active === "domino" ? "Chain reaction · Rigid body simulation" : "Procedural ring destruction · Physics simulation"}</p></div><button className="more-btn">···</button></div>
         <div className="preview-toolbar"><div><CirclePlay size={15}/><span>SCENE PREVIEW</span><span className="preview-quality">DRAFT · 30 FPS</span></div><button className="fit-btn">FIT <span>⌄</span></button></div>
         {active === "string" ? <StringBattleViewport playing={playing} resetToken={resetToken} threadsPerBall={threadsPerBall} ballSpeed={battleSpeed} ballCount={battleBallCount}/> : active === "domino" ? <DominoViewport playing={playing} resetToken={resetToken} count={dominoCount} spacing={dominoSpacing} force={dominoForce}/> : <SceneViewport playing={playing} resetToken={resetToken} ringCount={rings} speed={speed} palette={palette} ringThickness={ringThickness} gapAngle={gapDegrees * Math.PI / 180} ringRotationSpeed={ringRotationSpeed} ringDirection={ringDirection} ringOverrides={ringOverrides}/>}
-        <div className="transport"><div className="transport-left"><button className="transport-btn" onClick={() => setResetToken(v => v + 1)} title="Reset"><RotateCcw size={16}/></button><button className="play-btn" onClick={() => setPlaying(v => !v)}>{playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><span className="timecode">00:00 <span>/ 00:{String(duration).padStart(2, '0')}</span></span></div><div className="timeline"><div className="timeline-track"><div className="timeline-progress"/><div className="timeline-head"/></div><div className="timeline-ticks"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:{String(duration).padStart(2, '0')}</span></div></div><div className="transport-right"><span>9:16</span><span>1080 × 1920</span></div></div>
+        <div className="transport"><div className="transport-left"><button className="transport-btn" onClick={() => { setElapsedTime(0); setResetToken(v => v + 1); setPlaying(true); }} title="Restart preview"><RotateCcw size={16}/></button><button className="play-btn" onClick={() => { if (elapsedTime >= duration) { setElapsedTime(0); setResetToken(v => v + 1); } setPlaying(v => !v); }}>{playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}</button><span className="timecode">00:{String(Math.floor(elapsedTime)).padStart(2, '0')} <span>/ 00:{String(duration).padStart(2, '0')}</span></span></div><div className="timeline"><div className="timeline-track"><div className="timeline-progress" style={{ width: (Math.min(100, elapsedTime / duration * 100)) + '%' }}/><div className="timeline-head" style={{ left: (Math.min(100, elapsedTime / duration * 100)) + '%' }}/></div><div className="timeline-ticks"><span>00:00</span><span>00:{String(Math.round(duration * 0.25)).padStart(2, '0')}</span><span>00:{String(Math.round(duration * 0.5)).padStart(2, '0')}</span><span>00:{String(Math.round(duration * 0.75)).padStart(2, '0')}</span><span>00:{String(duration).padStart(2, '0')}</span></div></div><div className="transport-right"><span>9:16</span><span>1080 × 1920</span></div></div>
         <div className="bottom-tabs"><button className="tab-active">TIMELINE</button><button>SCENE GRAPH</button><button>CONSOLE</button><span className="spacer"/><span className="ready-indicator"><span/> {saveError ? "LOCAL SAVE FAILED" : "PROJECT SAVED"}</span></div>
         <div className="timeline-empty"><div className="timeline-ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span></div><div className="track-row"><span className="track-label">SCENE 01</span><div className="track-block"><Sparkles size={13}/> Ring Breaker simulation</div></div></div>
       </section>
