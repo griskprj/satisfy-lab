@@ -10,11 +10,10 @@ type Fighter = {
   position: THREE.Vector2;
   velocity: THREE.Vector2;
   color: THREE.Color;
-  captureCooldown: number;
   alive: boolean;
 };
 
-type Thread = { owner: number; anchor: THREE.Vector2; line: THREE.Line; anchorMesh: THREE.Mesh };
+type Thread = { owner: number; anchor: THREE.Vector2; line: THREE.Line; anchorMesh: THREE.Mesh; captureCooldown: number };
 
 const COLORS = [0x9b7bff, 0x42d9ce, 0xff668c];
 const ARENA_RADIUS = 4.35;
@@ -99,7 +98,7 @@ export class StringBattleScene {
       this.scene.add(mesh);
       const angle = index * Math.PI * 2 / 3 + 0.4;
       const velocity = new THREE.Vector2(Math.cos(angle), Math.sin(angle)).multiplyScalar(2.25 * this.options.ballSpeed);
-      this.fighters.push({ mesh, position: position.clone(), velocity, color, captureCooldown: 0, alive: true });
+      this.fighters.push({ mesh, position: position.clone(), velocity, color, alive: true });
     });
 
     for (let owner = 0; owner < 3; owner++) {
@@ -112,7 +111,7 @@ export class StringBattleScene {
         const anchorMesh = new THREE.Mesh(this.threadGeometry, new THREE.MeshBasicMaterial({ color: COLORS[owner] }));
         anchorMesh.position.set(anchor.x, anchor.y, 0.12);
         this.scene.add(line, anchorMesh);
-        this.threads.push({ owner, anchor, line, anchorMesh });
+        this.threads.push({ owner, anchor, line, anchorMesh, captureCooldown: 0 });
       }
     }
     this.refreshThreadColors();
@@ -141,7 +140,6 @@ export class StringBattleScene {
     for (let i = 0; i < this.fighters.length; i++) {
       const fighter = this.fighters[i];
       if (!fighter.alive) continue;
-      fighter.captureCooldown = Math.max(0, fighter.captureCooldown - dt);
       const targetSpeed = 2.25 * this.options.ballSpeed;
       fighter.position.addScaledVector(fighter.velocity, dt);
       if (fighter.velocity.lengthSq() > 0) fighter.velocity.setLength(targetSpeed);
@@ -173,15 +171,26 @@ export class StringBattleScene {
           a.velocity.addScaledVector(normal, -impulse);
           b.velocity.addScaledVector(normal, impulse);
         }
-        if (a.captureCooldown <= 0 && b.captureCooldown <= 0) {
-          this.captureThread(i, j);
-          a.captureCooldown = 0.72;
-          b.captureCooldown = 0.72;
+      }
+    }
+
+    // Capture happens when a moving ball crosses another fighter's visible thread segment.
+    for (const thread of this.threads) {
+      thread.captureCooldown = Math.max(0, thread.captureCooldown - dt);
+      if (thread.captureCooldown > 0) continue;
+      const owner = this.fighters[thread.owner];
+      if (!owner?.alive) continue;
+      for (let fighterIndex = 0; fighterIndex < this.fighters.length; fighterIndex++) {
+        const fighter = this.fighters[fighterIndex];
+        if (!fighter.alive || fighterIndex === thread.owner) continue;
+        if (this.distanceToSegment(fighter.position, owner.position, thread.anchor) <= BALL_RADIUS + 0.045) {
+          this.captureThread(thread, fighterIndex);
+          break;
         }
       }
     }
 
-    // Every active ball keeps the same constant speed; threads are visual ownership markers only.
+    // Every active ball keeps the same constant speed.
     for (const fighter of this.fighters) {
       if (fighter.alive && fighter.velocity.lengthSq() > 0) fighter.velocity.setLength(2.25 * this.options.ballSpeed);
     }
@@ -202,15 +211,19 @@ export class StringBattleScene {
     if (survivors.length === 1) this.winner = survivors[0];
   }
 
-  private captureThread(a: number, b: number) {
-    const aCount = this.threads.filter(thread => thread.owner === a).length;
-    const bCount = this.threads.filter(thread => thread.owner === b).length;
-    if (aCount === 0 || bCount === 0) return;
-    const loser = aCount <= bCount ? a : b;
-    const winner = loser === a ? b : a;
-    const candidate = this.threads.find(thread => thread.owner === loser);
-    if (!candidate) return;
-    candidate.owner = winner;
+  private distanceToSegment(point: THREE.Vector2, start: THREE.Vector2, end: THREE.Vector2) {
+    const segment = end.clone().sub(start);
+    const lengthSquared = segment.lengthSq();
+    if (lengthSquared < 1e-8) return point.distanceTo(start);
+    const t = THREE.MathUtils.clamp(point.clone().sub(start).dot(segment) / lengthSquared, 0, 1);
+    const closest = start.clone().addScaledVector(segment, t);
+    return point.distanceTo(closest);
+  }
+
+  private captureThread(thread: Thread, newOwner: number) {
+    if (thread.owner === newOwner) return;
+    thread.owner = newOwner;
+    thread.captureCooldown = 0.28;
     this.refreshThreadColors();
   }
 
