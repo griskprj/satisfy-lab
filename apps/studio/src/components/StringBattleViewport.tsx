@@ -47,8 +47,8 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
       last = now;
       const next = optionsRef.current;
       if (next.threadsPerBall !== seenOptions.threadsPerBall || next.ballSpeed !== seenOptions.ballSpeed) {
+        scene.updateOptions(next);
         seenOptions = { ...next };
-        scene.reset();
       }
       if (resetRef.current !== seenReset) {
         scene.reset();
