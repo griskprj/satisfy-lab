@@ -101,7 +101,18 @@ export class StringBattleScene {
       this.fighters.push({ mesh, position: position.clone(), velocity, color, alive: true });
     });
 
-    for (let owner = 0; owner < 3; owner++) {
+    this.rebuildThreads();
+  }
+
+  private rebuildThreads() {
+    for (const thread of this.threads) {
+      this.scene.remove(thread.line, thread.anchorMesh);
+      thread.line.geometry.dispose();
+      (thread.line.material as THREE.Material).dispose();
+      (thread.anchorMesh.material as THREE.Material).dispose();
+    }
+    this.threads = [];
+    for (let owner = 0; owner < this.fighters.length; owner++) {
       for (let i = 0; i < this.options.threadsPerBall; i++) {
         const angle = (owner * 2 * Math.PI / 3) + (i - (this.options.threadsPerBall - 1) / 2) * 0.24;
         const anchor = new THREE.Vector2(Math.cos(angle), Math.sin(angle)).multiplyScalar(ARENA_RADIUS - 0.13);
@@ -115,6 +126,22 @@ export class StringBattleScene {
       }
     }
     this.refreshThreadColors();
+  }
+
+  updateOptions(options: Partial<StringBattleOptions>) {
+    const nextThreads = options.threadsPerBall === undefined
+      ? this.options.threadsPerBall
+      : THREE.MathUtils.clamp(Math.round(options.threadsPerBall), 1, 12);
+    const nextSpeed = options.ballSpeed === undefined
+      ? this.options.ballSpeed
+      : THREE.MathUtils.clamp(options.ballSpeed, 0.2, 3);
+    const threadsChanged = nextThreads !== this.options.threadsPerBall;
+    this.options = { ...this.options, threadsPerBall: nextThreads, ballSpeed: nextSpeed };
+    if (threadsChanged) this.rebuildThreads();
+    const targetSpeed = 2.25 * this.options.ballSpeed;
+    for (const fighter of this.fighters) {
+      if (fighter.alive && fighter.velocity.lengthSq() > 0) fighter.velocity.setLength(targetSpeed);
+    }
   }
 
   private refreshThreadColors() {
