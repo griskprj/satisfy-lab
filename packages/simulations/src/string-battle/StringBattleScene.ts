@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export interface StringBattleOptions {
   threadsPerBall: number;
   ballSpeed: number;
+  ballCount: number;
 }
 
 type Fighter = {
@@ -15,7 +16,7 @@ type Fighter = {
 
 type Thread = { owner: number; anchor: THREE.Vector2; line: THREE.Line; anchorMesh: THREE.Mesh; captureCooldown: number };
 
-const COLORS = [0x9b7bff, 0x42d9ce, 0xff668c];
+const COLORS = [0x9b7bff, 0x42d9ce, 0xff668c, 0xffc857, 0x5da9ff, 0x8bd450];
 const ARENA_RADIUS = 4.35;
 const BALL_RADIUS = 0.24;
 
@@ -32,7 +33,7 @@ export class StringBattleScene {
   private readonly threadGeometry = new THREE.SphereGeometry(0.035, 10, 8);
 
   constructor(options: Partial<StringBattleOptions> = {}) {
-    this.options = { threadsPerBall: 4, ballSpeed: 1, ...options };
+    this.options = { threadsPerBall: 4, ballSpeed: 1, ballCount: 3, ...options };
     this.scene.background = new THREE.Color(0x090a12);
     this.camera.position.set(0, 0, 15.8);
     this.camera.lookAt(0, 0, 0);
@@ -82,11 +83,10 @@ export class StringBattleScene {
     this.elapsed = 0;
     this.winner = null;
 
-    const starts = [
-      new THREE.Vector2(-1.45, -0.85),
-      new THREE.Vector2(1.45, -0.85),
-      new THREE.Vector2(0, 1.55)
-    ];
+    const starts = Array.from({ length: this.options.ballCount }, (_, index) => {
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / this.options.ballCount;
+      return new THREE.Vector2(Math.cos(angle) * 1.65, Math.sin(angle) * 1.65);
+    });
     starts.forEach((position, index) => {
       const color = new THREE.Color(COLORS[index]);
       const material = new THREE.MeshStandardMaterial({
@@ -96,7 +96,7 @@ export class StringBattleScene {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 32, 24), material);
       mesh.position.set(position.x, position.y, 0.16);
       this.scene.add(mesh);
-      const angle = index * Math.PI * 2 / 3 + 0.4;
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / this.options.ballCount + Math.PI / 2 + 0.35;
       const velocity = new THREE.Vector2(Math.cos(angle), Math.sin(angle)).multiplyScalar(2.25 * this.options.ballSpeed);
       this.fighters.push({ mesh, position: position.clone(), velocity, color, alive: true });
     });
@@ -114,7 +114,8 @@ export class StringBattleScene {
     this.threads = [];
     for (let owner = 0; owner < this.fighters.length; owner++) {
       for (let i = 0; i < this.options.threadsPerBall; i++) {
-        const angle = (owner * 2 * Math.PI / 3) + (i - (this.options.threadsPerBall - 1) / 2) * 0.24;
+        const ownerAngle = -Math.PI / 2 + (owner * 2 * Math.PI) / this.fighters.length;
+        const angle = ownerAngle + (i - (this.options.threadsPerBall - 1) / 2) * 0.24;
         const anchor = new THREE.Vector2(Math.cos(angle), Math.sin(angle)).multiplyScalar(ARENA_RADIUS - 0.13);
         const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.1), new THREE.Vector3(anchor.x, anchor.y, 0.1)]);
         const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: COLORS[owner], transparent: true, opacity: 0.72 }));
@@ -132,12 +133,17 @@ export class StringBattleScene {
     const nextThreads = options.threadsPerBall === undefined
       ? this.options.threadsPerBall
       : THREE.MathUtils.clamp(Math.round(options.threadsPerBall), 1, 12);
+    const nextBallCount = options.ballCount === undefined
+      ? this.options.ballCount
+      : THREE.MathUtils.clamp(Math.round(options.ballCount), 2, 6);
     const nextSpeed = options.ballSpeed === undefined
       ? this.options.ballSpeed
       : THREE.MathUtils.clamp(options.ballSpeed, 0.2, 3);
     const threadsChanged = nextThreads !== this.options.threadsPerBall;
-    this.options = { ...this.options, threadsPerBall: nextThreads, ballSpeed: nextSpeed };
-    if (threadsChanged) this.rebuildThreads();
+    const ballCountChanged = nextBallCount !== this.options.ballCount;
+    this.options = { ...this.options, threadsPerBall: nextThreads, ballSpeed: nextSpeed, ballCount: nextBallCount };
+    if (ballCountChanged) this.reset();
+    else if (threadsChanged) this.rebuildThreads();
     const targetSpeed = 2.25 * this.options.ballSpeed;
     for (const fighter of this.fighters) {
       if (fighter.alive && fighter.velocity.lengthSq() > 0) fighter.velocity.setLength(targetSpeed);
