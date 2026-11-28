@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RingBreakerScene, type RingPalette, type RingDirection, type RingOverride } from '@satisfy/simulations';
 
-interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; ringThickness: number; gapAngle: number; ringRotationSpeed: number; ringDirection: RingDirection; ringOverrides: RingOverride[]; }
+interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; ringThickness: number; gapAngle: number; ringRotationSpeed: number; ringDirection: RingDirection; ringOverrides: RingOverride[]; onCanvasReady?: (canvas: HTMLCanvasElement | null) => void; }
 
-export function SceneViewport({ playing, resetToken, ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides }: Props) {
+export function SceneViewport({ playing, resetToken, ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides, onCanvasReady }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<RingBreakerScene | null>(null);
   const playingRef = useRef(playing);
@@ -25,6 +25,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.current.appendChild(renderer.domElement);
+    onCanvasReady?.(renderer.domElement);
 
     let frame = 0;
     let last = performance.now();
@@ -70,6 +71,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
+      onCanvasReady?.(null);
     };
   }, []);
 
