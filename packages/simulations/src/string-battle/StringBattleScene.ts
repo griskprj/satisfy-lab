@@ -230,7 +230,11 @@ export class StringBattleScene {
         if (thread.returnLockout > 0 && fighterIndex === thread.recentlyReleasedBy) continue;
         const relativeStart = fighter.previousPosition.clone().sub(owner.previousPosition);
         const relativeEnd = fighter.position.clone().sub(owner.position);
-        if (this.distanceBetweenSegments(relativeStart, relativeEnd, new THREE.Vector2(0, 0), thread.anchor) <= BALL_RADIUS + 0.045) {
+        // The anchor is fixed in world space, so in the owner's moving frame it
+        // must be offset by the owner's position (use the step midpoint).
+        const ownerMidpoint = owner.previousPosition.clone().add(owner.position).multiplyScalar(0.5);
+        const relativeAnchor = thread.anchor.clone().sub(ownerMidpoint);
+        if (this.distanceBetweenSegments(relativeStart, relativeEnd, new THREE.Vector2(0, 0), relativeAnchor) <= BALL_RADIUS + 0.045) {
           this.captureThread(thread, fighterIndex);
           break;
         }
