@@ -184,7 +184,16 @@ export class StringBattleScene {
         const normal = fighter.position.clone().normalize();
         fighter.position.copy(normal.multiplyScalar(maxDistance));
         const outward = fighter.velocity.dot(normal);
-        if (outward > 0) fighter.velocity.addScaledVector(normal, -1.82 * outward);
+        if (outward > 0) {
+          // Reflect from the arena, then add a small random angular deflection.
+          // This breaks perfectly repeating trajectories without changing ball speed.
+          fighter.velocity.addScaledVector(normal, -2 * outward);
+          const bounceAngle = (Math.random() * 2 - 1) * 0.42;
+          fighter.velocity.rotateAround(new THREE.Vector2(), bounceAngle);
+          const inward = fighter.velocity.dot(normal);
+          if (inward >= -0.04) fighter.velocity.addScaledVector(normal, -(inward + 0.04));
+          fighter.velocity.setLength(targetSpeed);
+        }
       }
     }
 
