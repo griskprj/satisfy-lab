@@ -15,7 +15,7 @@ type Fighter = {
   alive: boolean;
 };
 
-type Thread = { owner: number; anchor: THREE.Vector2; line: THREE.Line; anchorMesh: THREE.Mesh; captureCooldown: number; previousOwners: Set<number> };
+type Thread = { owner: number; anchor: THREE.Vector2; line: THREE.Line; anchorMesh: THREE.Mesh; recentlyReleasedBy: number | null; returnLockout: number };
 
 const COLORS = [0x9b7bff, 0x42d9ce, 0xff668c, 0xffc857, 0x5da9ff, 0x8bd450];
 const ARENA_RADIUS = 4.35;
@@ -124,7 +124,7 @@ export class StringBattleScene {
         const anchorMesh = new THREE.Mesh(this.threadGeometry, new THREE.MeshBasicMaterial({ color: COLORS[owner] }));
         anchorMesh.position.set(anchor.x, anchor.y, 0.12);
         this.scene.add(line, anchorMesh);
-        this.threads.push({ owner, anchor, line, anchorMesh, captureCooldown: 0, previousOwners: new Set([owner]) });
+        this.threads.push({ owner, anchor, line, anchorMesh, recentlyReleasedBy: null, returnLockout: 0 });
       }
     }
     this.refreshThreadColors();
@@ -209,16 +209,19 @@ export class StringBattleScene {
       }
     }
 
-    // Capture happens when a moving ball crosses another fighter's visible thread segment.
+    // Test the ball's swept path in the moving thread owner's local frame.
+    // Only the immediately previous owner gets a short return lockout; threads remain transferable.
     for (const thread of this.threads) {
-      thread.captureCooldown = Math.max(0, thread.captureCooldown - dt);
-      if (thread.captureCooldown > 0) continue;
+      thread.returnLockout = Math.max(0, thread.returnLockout - dt);
       const owner = this.fighters[thread.owner];
       if (!owner?.alive) continue;
       for (let fighterIndex = 0; fighterIndex < this.fighters.length; fighterIndex++) {
         const fighter = this.fighters[fighterIndex];
-        if (!fighter.alive || fighterIndex === thread.owner || thread.previousOwners.has(fighterIndex)) continue;
-        if (this.distanceBetweenSegments(fighter.previousPosition, fighter.position, owner.position, thread.anchor) <= BALL_RADIUS + 0.045) {
+        if (!fighter.alive || fighterIndex === thread.owner) continue;
+        if (thread.returnLockout > 0 && fighterIndex === thread.recentlyReleasedBy) continue;
+        const relativeStart = fighter.previousPosition.clone().sub(owner.previousPosition);
+        const relativeEnd = fighter.position.clone().sub(owner.position);
+        if (this.distanceBetweenSegments(relativeStart, relativeEnd, new THREE.Vector2(0, 0), thread.anchor) <= BALL_RADIUS + 0.045) {
           this.captureThread(thread, fighterIndex);
           break;
         }
@@ -259,11 +262,20 @@ export class StringBattleScene {
   private distanceBetweenSegments(a0: THREE.Vector2, a1: THREE.Vector2, b0: THREE.Vector2, b1: THREE.Vector2) {
     const orient = (p: THREE.Vector2, q: THREE.Vector2, r: THREE.Vector2) =>
       (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    const onSegment = (p: THREE.Vector2, q: THREE.Vector2, r: THREE.Vector2) =>
+      q.x >= Math.min(p.x, r.x) - 1e-8 && q.x <= Math.max(p.x, r.x) + 1e-8 &&
+      q.y >= Math.min(p.y, r.y) - 1e-8 && q.y <= Math.max(p.y, r.y) + 1e-8;
     const o1 = orient(a0, a1, b0);
     const o2 = orient(a0, a1, b1);
     const o3 = orient(b0, b1, a0);
     const o4 = orient(b0, b1, a1);
-    if (o1 * o2 <= 0 && o3 * o4 <= 0) return 0;
+    const crosses = ((o1 > 1e-8 && o2 < -1e-8) || (o1 < -1e-8 && o2 > 1e-8)) &&
+      ((o3 > 1e-8 && o4 < -1e-8) || (o3 < -1e-8 && o4 > 1e-8));
+    if (crosses ||
+      (Math.abs(o1) <= 1e-8 && onSegment(a0, b0, a1)) ||
+      (Math.abs(o2) <= 1e-8 && onSegment(a0, b1, a1)) ||
+      (Math.abs(o3) <= 1e-8 && onSegment(b0, a0, b1)) ||
+      (Math.abs(o4) <= 1e-8 && onSegment(b0, a1, b1))) return 0;
     return Math.min(
       this.distanceToSegment(a0, b0, b1),
       this.distanceToSegment(a1, b0, b1),
@@ -273,11 +285,10 @@ export class StringBattleScene {
   }
 
   private captureThread(thread: Thread, newOwner: number) {
-    if (thread.owner === newOwner || thread.previousOwners.has(newOwner)) return;
-    thread.previousOwners.add(thread.owner);
-    thread.previousOwners.add(newOwner);
+    if (thread.owner === newOwner) return;
+    thread.recentlyReleasedBy = thread.owner;
+    thread.returnLockout = 0.45;
     thread.owner = newOwner;
-    thread.captureCooldown = 0.18;
     this.refreshThreadColors();
   }
 
