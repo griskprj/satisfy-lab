@@ -6,16 +6,15 @@ interface Props {
   playing: boolean;
   resetToken: number;
   threadsPerBall: number;
-  springStrength: number;
   ballSpeed: number;
 }
 
-export function StringBattleViewport({ playing, resetToken, threadsPerBall, springStrength, ballSpeed }: Props) {
+export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<StringBattleScene | null>(null);
   const playingRef = useRef(playing);
   const resetRef = useRef(resetToken);
-  const optionsRef = useRef({ threadsPerBall, springStrength, ballSpeed });
+  const optionsRef = useRef({ threadsPerBall, ballSpeed });
   playingRef.current = playing;
   resetRef.current = resetToken;
   optionsRef.current = { threadsPerBall, springStrength, ballSpeed };
@@ -47,7 +46,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, spri
       const dt = (now - last) / 1000;
       last = now;
       const next = optionsRef.current;
-      if (next.threadsPerBall !== seenOptions.threadsPerBall || next.springStrength !== seenOptions.springStrength || next.ballSpeed !== seenOptions.ballSpeed) {
+      if (next.threadsPerBall !== seenOptions.threadsPerBall || next.ballSpeed !== seenOptions.ballSpeed) {
         seenOptions = { ...next };
         scene.reset();
       }
@@ -72,6 +71,6 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, spri
 
   return <div className="viewport" ref={host}>
     <div className="viewport-label"><span className="live-dot"/> LIVE PREVIEW</div>
-    <div className="viewport-hint">TETHER PHYSICS · THREAD CAPTURE · LAST FIGHTER STANDING</div>
+    <div className="viewport-hint">FREE MOVEMENT · THREAD CAPTURE · CONSTANT SPEED</div>
   </div>;
 }
