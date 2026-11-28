@@ -9,13 +9,17 @@ interface Props {
   ballSpeed: number;
   ballCount: number;
   onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
+  outputSize?: { width: number; height: number } | null;
 }
 
-export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed, ballCount, onCanvasReady }: Props) {
+export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed, ballCount, onCanvasReady, outputSize }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<StringBattleScene | null>(null);
   const playingRef = useRef(playing);
   const resetRef = useRef(resetToken);
+  const outputSizeRef = useRef(outputSize);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  outputSizeRef.current = outputSize;
   const optionsRef = useRef({ threadsPerBall, ballSpeed, ballCount });
   playingRef.current = playing;
   resetRef.current = resetToken;
@@ -26,8 +30,9 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
     const scene = new StringBattleScene(optionsRef.current);
     sceneRef.current = scene;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(host.current.clientWidth, host.current.clientHeight);
+    rendererRef.current = renderer;
+    renderer.setPixelRatio(outputSizeRef.current ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(outputSizeRef.current?.width ?? host.current.clientWidth, outputSizeRef.current?.height ?? host.current.clientHeight, !outputSizeRef.current);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.current.appendChild(renderer.domElement);
@@ -40,7 +45,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
     const resize = () => {
       if (!host.current) return;
       renderer.setSize(host.current.clientWidth, host.current.clientHeight);
-      scene.camera.aspect = host.current.clientWidth / host.current.clientHeight;
+      scene.camera.aspect = outputSizeRef.current ? outputSizeRef.current.width / outputSizeRef.current.height : host.current.clientWidth / host.current.clientHeight;
       scene.camera.updateProjectionMatrix();
     };
     const observer = new ResizeObserver(resize);
@@ -69,6 +74,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
+      rendererRef.current = null;
       onCanvasReady?.(null);
     };
   }, []);
