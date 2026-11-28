@@ -8,9 +8,10 @@ interface Props {
   count: number;
   spacing: number;
   force: number;
+  onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
 }
 
-export function DominoViewport({ playing, resetToken, count, spacing, force }: Props) {
+export function DominoViewport({ playing, resetToken, count, spacing, force, onCanvasReady }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<DominoScene | null>(null);
   const playingRef = useRef(playing);
@@ -29,6 +30,7 @@ export function DominoViewport({ playing, resetToken, count, spacing, force }: P
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.current.appendChild(renderer.domElement);
+    onCanvasReady?.(renderer.domElement);
 
     let frame = 0;
     let last = performance.now();
@@ -63,6 +65,7 @@ export function DominoViewport({ playing, resetToken, count, spacing, force }: P
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
+      onCanvasReady?.(null);
     };
   }, [count, spacing, force]);
 
