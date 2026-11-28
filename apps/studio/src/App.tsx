@@ -65,20 +65,22 @@ function App() {
   const selectedOverride = ringOverrides[activeRingIndex] ?? {};
   const [saveError, setSaveError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const project = { id: activeProjectId, format: 'satisfy-lab-project', version: 1, name: projectName, simulation: 'ring-breaker', settings: { duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides }, updatedAt: Date.now() };
+  const project = { id: activeProjectId, format: 'satisfy-lab-project', version: 1, name: projectName, simulation: active, settings: { duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides, threadsPerBall, battleSpeed, battleBallCount, dominoCount, dominoSpacing, dominoForce }, updatedAt: Date.now() };
   const createProject = () => {
     const id = `project-${Date.now()}`;
-    const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation: 'ring-breaker', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [] }, updatedAt: Date.now() };
+    const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation: 'rings', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [], threadsPerBall: 4, battleSpeed: 1, battleBallCount: 3, dominoCount: 28, dominoSpacing: 0.34, dominoForce: 1.25 }, updatedAt: Date.now() };
     setProjectLibrary(current => [fresh, ...current]);
     setActiveProjectId(id); setProjectName(fresh.name); setDuration(20); setRings(7); setSpeed(1); setPalette('violet'); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive('rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false);
   };
   const loadProject = (item: any) => {
-    const settings = item.settings;
+    const settings = item.settings || {};
     setActiveProjectId(item.id); setProjectName(item.name || 'Untitled project');
     setDuration(settings.duration ?? 20); setRings(settings.rings ?? 7); setSpeed(settings.speed ?? 1); setPalette(settings.palette ?? 'violet');
     setRingThickness(settings.ringThickness ?? 0.045); setGapDegrees(settings.gapDegrees ?? 56.25); setRingRotationSpeed(settings.ringRotationSpeed ?? 1);
     setRingDirection(settings.ringDirection ?? 'alternating'); setRingOverrides(Array.isArray(settings.ringOverrides) ? settings.ringOverrides : []);
-    setSelectedRing(0); setActive('rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false);
+    setThreadsPerBall(settings.threadsPerBall ?? 4); setBattleSpeed(settings.battleSpeed ?? 1); setBattleBallCount(settings.battleBallCount ?? 3);
+    setDominoCount(settings.dominoCount ?? 28); setDominoSpacing(settings.dominoSpacing ?? 0.34); setDominoForce(settings.dominoForce ?? 1.25);
+    setSelectedRing(0); setActive(['rings', 'string', 'domino'].includes(item.simulation) ? item.simulation : 'rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false);
   };
   const duplicateProject = (item: any) => {
     const copy = { ...item, id: `project-${Date.now()}`, name: `${item.name || 'Untitled project'} copy`, updatedAt: Date.now(), settings: { ...item.settings, ringOverrides: [...(item.settings.ringOverrides || [])] } };
@@ -111,13 +113,10 @@ function App() {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (data.format !== 'satisfy-lab-project' || data.version !== 1 || data.simulation !== 'ring-breaker' || !data.settings) throw new Error('Неподдерживаемый формат проекта.');
-      const s = data.settings;
-      if (![s.duration, s.rings, s.speed].every(Number.isFinite) || !['violet', 'ice', 'fire', 'mono', 'pastel'].includes(s.palette)) throw new Error('Некорректные настройки проекта.');
-      setProjectName(typeof data.name === 'string' ? data.name.slice(0, 80) : 'Imported project');
-      setDuration(Math.min(60, Math.max(10, s.duration))); setRings(Math.min(30, Math.max(3, Math.round(s.rings))));
-      setSpeed(Math.min(2.5, Math.max(0.3, s.speed))); setPalette(s.palette as RingPalette); setRingThickness(Math.min(0.12, Math.max(0.025, Number.isFinite(s.ringThickness) ? s.ringThickness : 0.045))); setGapDegrees(Math.min(120, Math.max(15, Number.isFinite(s.gapDegrees) ? s.gapDegrees : 56.25))); setRingRotationSpeed(Math.min(3, Math.max(0.1, Number.isFinite(s.ringRotationSpeed) ? s.ringRotationSpeed : 1))); setRingDirection(['alternating', 'clockwise', 'counterclockwise'].includes(s.ringDirection) ? s.ringDirection : 'alternating'); setRingOverrides(Array.isArray(s.ringOverrides) ? s.ringOverrides.slice(0, 30) : []); setSelectedRing(0);
-      setResetToken(value => value + 1); setPlaying(true);
+      if (data.format !== 'satisfy-lab-project' || data.version !== 1 || !data.settings || !['ring-breaker', 'rings', 'string', 'domino'].includes(data.simulation)) throw new Error('Неподдерживаемый формат проекта.');
+      const imported = { ...data, id: `project-${Date.now()}`, simulation: data.simulation === 'ring-breaker' ? 'rings' : data.simulation, name: typeof data.name === 'string' ? data.name.slice(0, 80) : 'Imported project', updatedAt: Date.now() };
+      setProjectLibrary(current => [imported, ...current]);
+      loadProject(imported);
     } catch (error) { alert(error instanceof Error ? error.message : 'Не удалось открыть проект.'); }
     finally { if (fileInput.current) fileInput.current.value = ''; }
   };
@@ -153,7 +152,7 @@ function App() {
         <header className="project-modal-header"><div><div className="eyebrow">WORKSPACE</div><h2 id="project-modal-title">Your projects</h2><p>Manage locally saved Satisfy Lab projects.</p></div><button className="icon-btn" onClick={() => setProjectManagerOpen(false)} aria-label="Close"><X size={17}/></button></header>
         <div className="project-modal-toolbar"><span>{projectLibrary.length} PROJECT{projectLibrary.length === 1 ? '' : 'S'}</span><button className="new-project" onClick={createProject}><FolderPlus size={15}/> New project</button></div>
         <div className="project-list">{projectLibrary.slice().sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(item => <article className={item.id === activeProjectId ? 'project-card current' : 'project-card'} key={item.id}>
-          <button className="project-card-main" onClick={() => loadProject(item)}><span className="project-card-icon"><Clapperboard size={18}/></span><span className="project-card-copy"><strong>{item.name || 'Untitled project'}</strong><small>{item.simulation === 'ring-breaker' ? 'Ring Breaker' : item.simulation} · {item.settings?.rings ?? 7} rings · {item.settings?.duration ?? 20}s</small></span>{item.id === activeProjectId && <span className="project-current-tag">OPEN</span>}</button>
+          <button className="project-card-main" onClick={() => loadProject(item)}><span className="project-card-icon"><Clapperboard size={18}/></span><span className="project-card-copy"><strong>{item.name || 'Untitled project'}</strong><small>{item.simulation === 'string' ? 'String Battle' : item.simulation === 'domino' ? 'Domino Effect' : 'Ring Breaker'} · {item.settings?.duration ?? 20}s · updated locally</small></span>{item.id === activeProjectId && <span className="project-current-tag">OPEN</span>}</button>
           <div className="project-card-actions"><button title="Duplicate project" aria-label="Duplicate project" onClick={() => duplicateProject(item)}><Copy size={15}/></button><button title="Delete project" aria-label="Delete project" disabled={projectLibrary.length <= 1} onClick={() => deleteProject(item)}><Trash2 size={15}/></button></div>
         </article>)}</div>
         <footer className="project-modal-footer"><span><span className="live-dot"/> Autosaved locally</span><button className="fit-btn" onClick={() => setProjectManagerOpen(false)}>Done</button></footer>
