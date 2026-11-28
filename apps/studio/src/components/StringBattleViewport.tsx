@@ -44,7 +44,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
 
     const resize = () => {
       if (!host.current) return;
-      renderer.setSize(host.current.clientWidth, host.current.clientHeight);
+      renderer.setSize(outputSizeRef.current?.width ?? host.current.clientWidth, outputSizeRef.current?.height ?? host.current.clientHeight, !outputSizeRef.current);
       scene.camera.aspect = outputSizeRef.current ? outputSizeRef.current.width / outputSizeRef.current.height : host.current.clientWidth / host.current.clientHeight;
       scene.camera.updateProjectionMatrix();
     };
@@ -78,6 +78,19 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
       onCanvasReady?.(null);
     };
   }, []);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer || !host.current) return;
+    const width = outputSize?.width ?? host.current.clientWidth;
+    const height = outputSize?.height ?? host.current.clientHeight;
+    renderer.setPixelRatio(outputSize ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(width, height, !outputSize);
+    if (sceneRef.current) {
+      sceneRef.current.camera.aspect = width / height;
+      sceneRef.current.camera.updateProjectionMatrix();
+    }
+  }, [outputSize]);
 
   return <div className="viewport" ref={host}>
     <div className="viewport-label"><span className="live-dot"/> LIVE PREVIEW</div>
