@@ -24,7 +24,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
     sceneRef.current = scene;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     rendererRef.current = renderer;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(outputSizeRef.current ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(outputSizeRef.current?.width ?? host.current.clientWidth, outputSizeRef.current?.height ?? host.current.clientHeight, !outputSizeRef.current);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
