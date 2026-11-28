@@ -2,7 +2,6 @@ import * as THREE from 'three';
 
 export interface StringBattleOptions {
   threadsPerBall: number;
-  springStrength: number;
   ballSpeed: number;
 }
 
@@ -34,7 +33,7 @@ export class StringBattleScene {
   private readonly threadGeometry = new THREE.SphereGeometry(0.035, 10, 8);
 
   constructor(options: Partial<StringBattleOptions> = {}) {
-    this.options = { threadsPerBall: 4, springStrength: 2.2, ballSpeed: 1, ...options };
+    this.options = { threadsPerBall: 4, ballSpeed: 1, ...options };
     this.scene.background = new THREE.Color(0x090a12);
     this.camera.position.set(0, 0, 15.8);
     this.camera.lookAt(0, 0, 0);
@@ -99,7 +98,7 @@ export class StringBattleScene {
       mesh.position.set(position.x, position.y, 0.16);
       this.scene.add(mesh);
       const angle = index * Math.PI * 2 / 3 + 0.4;
-      const velocity = new THREE.Vector2(Math.cos(angle), Math.sin(angle)).multiplyScalar(1.25 * this.options.ballSpeed);
+      const velocity = new THREE.Vector2(Math.cos(angle), Math.sin(angle)).multiplyScalar(2.25 * this.options.ballSpeed);
       this.fighters.push({ mesh, position: position.clone(), velocity, color, captureCooldown: 0, alive: true });
     });
 
@@ -138,27 +137,14 @@ export class StringBattleScene {
   }
 
   private step(dt: number) {
-    const forces = this.fighters.map(() => new THREE.Vector2());
-    for (const thread of this.threads) {
-      const fighter = this.fighters[thread.owner];
-      if (!fighter?.alive) continue;
-      const delta = thread.anchor.clone().sub(fighter.position);
-      const distance = Math.max(delta.length(), 0.001);
-      const restLength = 2.9;
-      const stretch = Math.max(0, distance - restLength);
-      const direction = delta.multiplyScalar(1 / distance);
-      forces[thread.owner].addScaledVector(direction, stretch * this.options.springStrength * 1.8);
-    }
 
     for (let i = 0; i < this.fighters.length; i++) {
       const fighter = this.fighters[i];
       if (!fighter.alive) continue;
       fighter.captureCooldown = Math.max(0, fighter.captureCooldown - dt);
-      fighter.velocity.addScaledVector(forces[i], dt);
-      fighter.velocity.multiplyScalar(Math.pow(0.997, dt * 60));
+      const targetSpeed = 2.25 * this.options.ballSpeed;
       fighter.position.addScaledVector(fighter.velocity, dt);
-      const speedLimit = 4.8 * this.options.ballSpeed;
-      if (fighter.velocity.length() > speedLimit) fighter.velocity.setLength(speedLimit);
+      if (fighter.velocity.lengthSq() > 0) fighter.velocity.setLength(targetSpeed);
       const distance = fighter.position.length();
       const maxDistance = ARENA_RADIUS - BALL_RADIUS - 0.1;
       if (distance > maxDistance) {
@@ -193,6 +179,11 @@ export class StringBattleScene {
           b.captureCooldown = 0.72;
         }
       }
+    }
+
+    // Every active ball keeps the same constant speed; threads are visual ownership markers only.
+    for (const fighter of this.fighters) {
+      if (fighter.alive && fighter.velocity.lengthSq() > 0) fighter.velocity.setLength(2.25 * this.options.ballSpeed);
     }
 
     const counts = this.fighters.map((_, index) => this.threads.filter(thread => thread.owner === index).length);
