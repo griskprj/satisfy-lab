@@ -2,14 +2,17 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RingBreakerScene, type RingPalette, type RingDirection, type RingOverride } from '@satisfy/simulations';
 
-interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; ringThickness: number; gapAngle: number; ringRotationSpeed: number; ringDirection: RingDirection; ringOverrides: RingOverride[]; onCanvasReady?: (canvas: HTMLCanvasElement | null) => void; }
+interface Props { playing: boolean; resetToken: number; ringCount: number; speed: number; palette: RingPalette; ringThickness: number; gapAngle: number; ringRotationSpeed: number; ringDirection: RingDirection; ringOverrides: RingOverride[]; onCanvasReady?: (canvas: HTMLCanvasElement | null) => void; outputSize?: { width: number; height: number } | null; }
 
-export function SceneViewport({ playing, resetToken, ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides, onCanvasReady }: Props) {
+export function SceneViewport({ playing, resetToken, ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides, onCanvasReady, outputSize }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<RingBreakerScene | null>(null);
   const playingRef = useRef(playing);
   const resetRef = useRef(resetToken);
   const optionsRef = useRef({ ringCount, speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides });
+  const outputSizeRef = useRef(outputSize);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  outputSizeRef.current = outputSize;
 
   playingRef.current = playing;
   resetRef.current = resetToken;
@@ -20,8 +23,9 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
     const scene = new RingBreakerScene({ ringCount, ballSpeed: speed, palette, ringThickness, gapAngle, ringRotationSpeed, ringDirection, ringOverrides });
     sceneRef.current = scene;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    rendererRef.current = renderer;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(host.current.clientWidth, host.current.clientHeight);
+    renderer.setSize(outputSizeRef.current?.width ?? host.current.clientWidth, outputSizeRef.current?.height ?? host.current.clientHeight, !outputSizeRef.current);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.current.appendChild(renderer.domElement);
@@ -35,7 +39,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
     const resize = () => {
       if (!host.current) return;
       renderer.setSize(host.current.clientWidth, host.current.clientHeight);
-      scene.camera.aspect = host.current.clientWidth / host.current.clientHeight;
+      scene.camera.aspect = outputSizeRef.current ? outputSizeRef.current.width / outputSizeRef.current.height : host.current.clientWidth / host.current.clientHeight;
       scene.camera.updateProjectionMatrix();
     };
     const observer = new ResizeObserver(resize);
@@ -71,9 +75,19 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
+      rendererRef.current = null;
       onCanvasReady?.(null);
     };
   }, []);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer || !host.current) return;
+    const width = outputSize?.width ?? host.current.clientWidth;
+    const height = outputSize?.height ?? host.current.clientHeight;
+    renderer.setSize(width, height, !outputSize);
+    if (sceneRef.current) { sceneRef.current.camera.aspect = width / height; sceneRef.current.camera.updateProjectionMatrix(); }
+  }, [outputSize]);
 
   useEffect(() => {
     if (playing) sceneRef.current?.play();
