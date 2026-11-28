@@ -217,7 +217,7 @@ export class StringBattleScene {
       if (!owner?.alive) continue;
       for (let fighterIndex = 0; fighterIndex < this.fighters.length; fighterIndex++) {
         const fighter = this.fighters[fighterIndex];
-        if (!fighter.alive || thread.previousOwners.has(fighterIndex)) continue;
+        if (!fighter.alive || fighterIndex === thread.owner || thread.previousOwners.has(fighterIndex)) continue;
         if (this.distanceBetweenSegments(fighter.previousPosition, fighter.position, owner.position, thread.anchor) <= BALL_RADIUS + 0.045) {
           this.captureThread(thread, fighterIndex);
           break;
@@ -275,6 +275,7 @@ export class StringBattleScene {
   private captureThread(thread: Thread, newOwner: number) {
     if (thread.owner === newOwner || thread.previousOwners.has(newOwner)) return;
     thread.previousOwners.add(thread.owner);
+    thread.previousOwners.add(newOwner);
     thread.owner = newOwner;
     thread.captureCooldown = 0.18;
     this.refreshThreadColors();
