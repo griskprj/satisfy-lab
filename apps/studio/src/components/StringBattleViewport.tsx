@@ -7,6 +7,7 @@ interface Props {
   resetToken: number;
   threadsPerBall: number;
   ballSpeed: number;
+  ballCount: number;
 }
 
 export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed }: Props) {
@@ -14,10 +15,10 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
   const sceneRef = useRef<StringBattleScene | null>(null);
   const playingRef = useRef(playing);
   const resetRef = useRef(resetToken);
-  const optionsRef = useRef({ threadsPerBall, ballSpeed });
+  const optionsRef = useRef({ threadsPerBall, ballSpeed, ballCount });
   playingRef.current = playing;
   resetRef.current = resetToken;
-  optionsRef.current = { threadsPerBall, ballSpeed };
+  optionsRef.current = { threadsPerBall, ballSpeed, ballCount };
 
   useEffect(() => {
     if (!host.current) return;
