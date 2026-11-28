@@ -1,4 +1,4 @@
-export type SimulationId = 'ring-breaker' | 'ball-physics' | 'domino-effect' | 'destruction-lab' | 'marble-run' | 'liquid-lab';
+export type SimulationId = 'ring-breaker' | 'ball-physics' | 'domino-effect' | 'destruction-lab' | 'marble-run' | 'liquid-lab' | 'string-battle';
 export interface VideoSettings { width: number; height: number; fps: number; durationSeconds: number; }
 export interface ProjectConfig { id: string; name: string; simulation: SimulationId; seed: number; video: VideoSettings; }
 export const DEFAULT_PROJECT: ProjectConfig = {
