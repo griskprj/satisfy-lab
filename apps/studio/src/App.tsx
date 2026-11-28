@@ -25,7 +25,7 @@ function App() {
             ['violet', 'ice', 'fire', 'mono', 'pastel'].includes(s.palette)) return value;
       }
     } catch { /* Start with a clean project when local data is invalid. */ }
-    return { name: 'Untitled project', simulation: 'rings', settings: { duration: defaultDuration, rings: 7, speed: 1, palette: defaultPalette, ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
+    return { name: 'Untitled project', simulation: 'rings', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
   });
   const [activeProjectId, setActiveProjectId] = useState(() => {
     try { return localStorage.getItem('satisfy-lab:active-project:v1') || 'project-default'; } catch { return 'project-default'; }
@@ -79,7 +79,7 @@ function App() {
   const project = { id: activeProjectId, format: 'satisfy-lab-project', version: 1, name: projectName, simulation: active, settings: { duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides, threadsPerBall, battleSpeed, battleBallCount, dominoCount, dominoSpacing, dominoForce }, updatedAt: Date.now() };
   const createProject = (simulation: 'rings' | 'string' | 'domino' = 'rings') => {
     const id = `project-${Date.now()}`;
-    const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation, settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [], threadsPerBall: 4, battleSpeed: 1, battleBallCount: 3, dominoCount: 28, dominoSpacing: 0.34, dominoForce: 1.25 }, updatedAt: Date.now() };
+    const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation, settings: { duration: defaultDuration, rings: 7, speed: 1, palette: defaultPalette, ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [], threadsPerBall: 4, battleSpeed: 1, battleBallCount: 3, dominoCount: 28, dominoSpacing: 0.34, dominoForce: 1.25 }, updatedAt: Date.now() };
     setProjectLibrary(current => [fresh, ...current]);
     setActiveProjectId(id); setProjectName(fresh.name); setDuration(defaultDuration); setRings(7); setSpeed(1); setPalette(defaultPalette); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive(simulation); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
   };
