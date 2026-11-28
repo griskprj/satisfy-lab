@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Aperture, AudioLines, CirclePlay, Clapperboard, Download, FolderOpen, Gauge, Layers3, Pause, Play, Plus, RotateCcw, Settings2, SlidersHorizontal, Sparkles, WandSparkles, Save, Upload, Copy, Trash2, X, FolderPlus, Search, CalendarClock, ArrowUpDown, LayoutGrid } from 'lucide-react';
+import { Aperture, AudioLines, CirclePlay, Clapperboard, Download, FolderOpen, Gauge, Layers3, Pause, Play, Plus, RotateCcw, Settings2, SlidersHorizontal, Sparkles, WandSparkles, Save, Upload, Copy, Trash2, X, FolderPlus, Search, CalendarClock, ArrowUpDown, LayoutGrid, Pencil, Check, Ban } from 'lucide-react';
 import { SceneViewport } from './components/SceneViewport';
 import { DominoViewport } from './components/DominoViewport';
 import { StringBattleViewport } from './components/StringBattleViewport';
@@ -44,6 +44,10 @@ function App() {
   const [workspaceView, setWorkspaceView] = useState<'studio' | 'projects'>('studio');
   const [projectSearch, setProjectSearch] = useState('');
   const [projectSort, setProjectSort] = useState<'recent' | 'name'>('recent');
+  const [projectToDelete, setProjectToDelete] = useState<any>(null);
+  const [renamingProjectId, setRenamingProjectId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [newProjectSimulation, setNewProjectSimulation] = useState<'rings' | 'string' | 'domino'>('rings');
   const [playing, setPlaying] = useState(true);
   const [resetToken, setResetToken] = useState(0);
   const [active, setActive] = useState(projectSeed.simulation === 'string' || projectSeed.simulation === 'domino' ? projectSeed.simulation : 'rings');
@@ -69,11 +73,11 @@ function App() {
   const [saveError, setSaveError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const project = { id: activeProjectId, format: 'satisfy-lab-project', version: 1, name: projectName, simulation: active, settings: { duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides, threadsPerBall, battleSpeed, battleBallCount, dominoCount, dominoSpacing, dominoForce }, updatedAt: Date.now() };
-  const createProject = () => {
+  const createProject = (simulation: 'rings' | 'string' | 'domino' = 'rings') => {
     const id = `project-${Date.now()}`;
     const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation: 'rings', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [], threadsPerBall: 4, battleSpeed: 1, battleBallCount: 3, dominoCount: 28, dominoSpacing: 0.34, dominoForce: 1.25 }, updatedAt: Date.now() };
     setProjectLibrary(current => [fresh, ...current]);
-    setActiveProjectId(id); setProjectName(fresh.name); setDuration(20); setRings(7); setSpeed(1); setPalette('violet'); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive('rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
+    setActiveProjectId(id); setProjectName(fresh.name); setDuration(20); setRings(7); setSpeed(1); setPalette('violet'); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive(simulation); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
   };
   const loadProject = (item: any) => {
     const settings = item.settings || {};
@@ -89,10 +93,11 @@ function App() {
     const copy = { ...item, id: `project-${Date.now()}`, name: `${item.name || 'Untitled project'} copy`, updatedAt: Date.now(), settings: { ...item.settings, ringOverrides: [...(item.settings.ringOverrides || [])] } };
     setProjectLibrary(current => [copy, ...current]); loadProject(copy);
   };
+  const renameProject = (item: any) => { const name = renameValue.trim().slice(0, 80); if (!name) return; setProjectLibrary(current => current.map(entry => entry.id === item.id ? { ...entry, name, updatedAt: Date.now() } : entry)); if (item.id === activeProjectId) setProjectName(name); setRenamingProjectId(null); };
   const deleteProject = (item: any) => {
     if (projectLibrary.length <= 1) return;
     const remaining = projectLibrary.filter(projectItem => projectItem.id !== item.id);
-    setProjectLibrary(remaining);
+    setProjectLibrary(remaining); setProjectToDelete(null);
     if (item.id === activeProjectId) loadProject(remaining[0]);
   };
   const updateSelectedRing = (patch: RingOverride) => setRingOverrides(current => { const next = [...current]; next[activeRingIndex] = { ...next[activeRingIndex], ...patch }; return next; });
@@ -135,11 +140,11 @@ function App() {
     <main className="main-area">
       <header className="topbar"><div className="breadcrumbs">Projects <span>/</span> <input className="project-name-input" aria-label="Project name" value={projectName} maxLength={80} onChange={event => setProjectName(event.target.value)}/><span className="save-state">{saveError ? "SAVE ERROR" : "SAVED LOCALLY"}</span></div><div className="top-actions"><button className="icon-btn" title="Save project file" onClick={saveProjectFile}><Save size={16}/></button><button className="icon-btn" title="Open project file" onClick={() => fileInput.current?.click()}><Upload size={16}/></button><button className="icon-btn" title="Audio (coming soon)" disabled><AudioLines size={17}/></button><button className="icon-btn" title="Settings (coming soon)" disabled><SlidersHorizontal size={17}/></button><button className="export-btn" disabled title="MP4 renderer is not implemented yet"><Download size={15}/> Render video</button></div></header>
       {workspaceView === 'projects' ? <section className="projects-page">
-        <div className="projects-page-heading"><div><div className="eyebrow">WORKSPACE / LIBRARY</div><h1>Projects</h1><p>Your creative work, saved locally on this device.</p></div><button className="new-project projects-create" onClick={createProject}><Plus size={16}/> New project</button></div>
+        <div className="projects-page-heading"><div><div className="eyebrow">WORKSPACE / LIBRARY</div><h1>Projects</h1><p>Your creative work, saved locally on this device.</p></div><div className="projects-create-group"><select value={newProjectSimulation} onChange={event => setNewProjectSimulation(event.target.value as 'rings' | 'string' | 'domino')} aria-label="New project simulation"><option value="rings">Ring Breaker</option><option value="string">String Battle</option><option value="domino">Domino Effect</option></select><button className="new-project projects-create" onClick={() => createProject(newProjectSimulation)}><Plus size={16}/> New project</button></div></div>
         <div className="projects-toolbar"><label className="projects-search"><Search size={16}/><input value={projectSearch} onChange={event => setProjectSearch(event.target.value)} placeholder="Search projects..." aria-label="Search projects"/></label><label className="projects-sort"><ArrowUpDown size={14}/><select value={projectSort} onChange={event => setProjectSort(event.target.value as 'recent' | 'name')} aria-label="Sort projects"><option value="recent">Last modified</option><option value="name">Name A–Z</option></select></label><span className="projects-total">{projectLibrary.length} PROJECTS</span></div>
         <div className="projects-grid">{projectLibrary.filter(item => (item.name || 'Untitled project').toLowerCase().includes(projectSearch.toLowerCase())).sort((a,b) => projectSort === 'name' ? (a.name || '').localeCompare(b.name || '') : (b.updatedAt || 0) - (a.updatedAt || 0)).map(item => <article className={item.id === activeProjectId ? 'project-tile is-current' : 'project-tile'} key={item.id}>
-          <button className="project-tile-preview" onClick={() => loadProject(item)}><span className="project-tile-art"><Aperture size={34}/></span><span className="project-tile-open">OPEN PROJECT <span>→</span></span>{item.id === activeProjectId && <span className="project-tile-badge">CURRENT</span>}</button>
-          <div className="project-tile-info"><div className="project-tile-title"><strong>{item.name || 'Untitled project'}</strong><span className="project-tile-menu">{item.simulation === 'string' ? 'STRING BATTLE' : item.simulation === 'domino' ? 'DOMINO EFFECT' : 'RING BREAKER'}</span></div><div className="project-tile-meta"><span><CalendarClock size={12}/>{item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : 'Recently'}</span><span>{item.settings?.duration ?? 20}s</span></div><div className="project-tile-actions"><button onClick={() => loadProject(item)}>Open</button><button title="Duplicate project" onClick={() => duplicateProject(item)}><Copy size={14}/> Duplicate</button><button className="project-delete" title="Delete project" disabled={projectLibrary.length <= 1} onClick={() => { if (window.confirm(`Delete "${item.name}"?`)) deleteProject(item); }}><Trash2 size={14}/></button></div></div>
+          <button className="project-tile-preview" onClick={() => loadProject(item)}><span className={`project-tile-art art-${item.simulation}`}>{item.simulation === 'string' ? '⌁' : item.simulation === 'domino' ? '▥' : <Aperture size={34}/>}</span><span className="project-tile-open">OPEN PROJECT <span>→</span></span>{item.id === activeProjectId && <span className="project-tile-badge">CURRENT</span>}</button>
+          <div className="project-tile-info"><div className="project-tile-title">{renamingProjectId === item.id ? <input className="project-rename-input" autoFocus maxLength={80} value={renameValue} onChange={event => setRenameValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') renameProject(item); if (event.key === 'Escape') setRenamingProjectId(null); }} aria-label="Project name"/> : <strong>{item.name || 'Untitled project'}</strong>}<span className="project-tile-menu">{item.simulation === 'string' ? 'STRING BATTLE' : item.simulation === 'domino' ? 'DOMINO EFFECT' : 'RING BREAKER'}</span></div><div className="project-tile-meta"><span><CalendarClock size={12}/>{item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : 'Recently'}</span><span>{item.settings?.duration ?? 20}s</span></div><div className="project-tile-actions">{renamingProjectId === item.id ? <><button onClick={() => renameProject(item)}><Check size={14}/> Save name</button><button onClick={() => setRenamingProjectId(null)}><Ban size={14}/> Cancel</button></> : <><button onClick={() => loadProject(item)}>Open</button><button title="Rename project" onClick={() => { setRenameValue(item.name || 'Untitled project'); setRenamingProjectId(item.id); }}><Pencil size={14}/> Rename</button><button title="Duplicate project" onClick={() => duplicateProject(item)}><Copy size={14}/></button><button className="project-delete" title="Delete project" disabled={projectLibrary.length <= 1} onClick={() => setProjectToDelete(item)}><Trash2 size={14}/></button></>}</div></div>
         </article>)}</div>
         {projectLibrary.filter(item => (item.name || 'Untitled project').toLowerCase().includes(projectSearch.toLowerCase())).length === 0 && <div className="projects-empty"><FolderOpen size={28}/><strong>No projects found</strong><span>Try another search or create a new project.</span><button className="new-project" onClick={createProject}><Plus size={15}/> New project</button></div>}
         <div className="projects-storage-note"><span className="live-dot"/> Projects are stored in this browser. Export important projects to keep a backup.</div>
@@ -159,6 +164,7 @@ function App() {
         <div className="inspector-footer"><button className="generate-btn" disabled title="MP4 renderer is planned for a later milestone"><WandSparkles size={16}/> Renderer not connected</button><p><Sparkles size={12}/> Live preview · Local autosave enabled</p></div>
       </aside></div>}
     </main>
+    {projectToDelete && <div className="project-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProjectToDelete(null); }}><section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title"><div className="confirm-icon"><Trash2 size={20}/></div><h2 id="delete-title">Delete project?</h2><p>“{projectToDelete.name || 'Untitled project'}” will be removed from this browser. This action cannot be undone.</p><div className="confirm-actions"><button className="fit-btn" onClick={() => setProjectToDelete(null)}>Cancel</button><button className="confirm-delete-btn" onClick={() => deleteProject(projectToDelete)}>Delete project</button></div></section></div>}
     {projectManagerOpen && <div className="project-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProjectManagerOpen(false); }}>
       <section className="project-modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
         <header className="project-modal-header"><div><div className="eyebrow">WORKSPACE</div><h2 id="project-modal-title">Your projects</h2><p>Manage locally saved Satisfy Lab projects.</p></div><button className="icon-btn" onClick={() => setProjectManagerOpen(false)} aria-label="Close"><X size={17}/></button></header>
