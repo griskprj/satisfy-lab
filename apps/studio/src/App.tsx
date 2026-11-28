@@ -25,7 +25,7 @@ function App() {
             ['violet', 'ice', 'fire', 'mono', 'pastel'].includes(s.palette)) return value;
       }
     } catch { /* Start with a clean project when local data is invalid. */ }
-    return { name: 'Untitled project', simulation: 'rings', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
+    return { name: 'Untitled project', simulation: 'rings', settings: { duration: defaultDuration, rings: 7, speed: 1, palette: defaultPalette, ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
   });
   const [activeProjectId, setActiveProjectId] = useState(() => {
     try { return localStorage.getItem('satisfy-lab:active-project:v1') || 'project-default'; } catch { return 'project-default'; }
@@ -41,7 +41,11 @@ function App() {
     return [{ id: 'project-default', format: 'satisfy-lab-project', version: 1, name: projectSeed.name, simulation: 'ring-breaker', settings: projectSeed.settings, updatedAt: Date.now() }];
   });
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
-  const [workspaceView, setWorkspaceView] = useState<'studio' | 'projects'>('studio');
+  const [workspaceView, setWorkspaceView] = useState<'studio' | 'projects' | 'settings'>('studio');
+  const [compactUi, setCompactUi] = useState(() => localStorage.getItem('satisfy-lab:compact-ui:v1') === 'true');
+  const [shortcutsEnabled, setShortcutsEnabled] = useState(() => localStorage.getItem('satisfy-lab:shortcuts:v1') !== 'false');
+  const [defaultDuration, setDefaultDuration] = useState(() => Number(localStorage.getItem('satisfy-lab:default-duration:v1')) || 20);
+  const [defaultPalette, setDefaultPalette] = useState<RingPalette>(() => (localStorage.getItem('satisfy-lab:default-palette:v1') as RingPalette) || 'violet');
   const [projectSearch, setProjectSearch] = useState('');
   const [projectSort, setProjectSort] = useState<'recent' | 'name'>('recent');
   const [projectToDelete, setProjectToDelete] = useState<any>(null);
@@ -77,7 +81,7 @@ function App() {
     const id = `project-${Date.now()}`;
     const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation, settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [], threadsPerBall: 4, battleSpeed: 1, battleBallCount: 3, dominoCount: 28, dominoSpacing: 0.34, dominoForce: 1.25 }, updatedAt: Date.now() };
     setProjectLibrary(current => [fresh, ...current]);
-    setActiveProjectId(id); setProjectName(fresh.name); setDuration(20); setRings(7); setSpeed(1); setPalette('violet'); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive(simulation); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
+    setActiveProjectId(id); setProjectName(fresh.name); setDuration(defaultDuration); setRings(7); setSpeed(1); setPalette(defaultPalette); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive(simulation); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false); setWorkspaceView('studio');
   };
   const loadProject = (item: any) => {
     const settings = item.settings || {};
@@ -101,6 +105,28 @@ function App() {
     if (item.id === activeProjectId) loadProject(remaining[0]);
   };
   const updateSelectedRing = (patch: RingOverride) => setRingOverrides(current => { const next = [...current]; next[activeRingIndex] = { ...next[activeRingIndex], ...patch }; return next; });
+  useEffect(() => {
+    localStorage.setItem('satisfy-lab:compact-ui:v1', String(compactUi));
+    localStorage.setItem('satisfy-lab:shortcuts:v1', String(shortcutsEnabled));
+    localStorage.setItem('satisfy-lab:default-duration:v1', String(defaultDuration));
+    localStorage.setItem('satisfy-lab:default-palette:v1', defaultPalette);
+  }, [compactUi, shortcutsEnabled, defaultDuration, defaultPalette]);
+  useEffect(() => {
+    if (!shortcutsEnabled) return;
+    const handleShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' || target?.isContentEditable;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        createProject();
+      } else if (!typing && event.code === 'Space') {
+        event.preventDefault();
+        setPlaying(value => !value);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [shortcutsEnabled, defaultDuration, defaultPalette]);
   useEffect(() => {
     try {
       localStorage.setItem('satisfy-lab:project:v1', JSON.stringify(project));
@@ -128,17 +154,17 @@ function App() {
     } catch (error) { alert(error instanceof Error ? error.message : 'Не удалось открыть проект.'); }
     finally { if (fileInput.current) fileInput.current.value = ''; }
   };
-  return <div className="app-shell">
+  return <div className={`app-shell ${compactUi ? "compact-ui" : ""}`}>
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Aperture size={21}/></div><div><div className="brand-name">SATISFY<span>LAB</span></div><div className="brand-sub">PROCEDURAL VIDEO STUDIO</div></div></div>
       <button className="new-project" onClick={() => createProject()}><Plus size={16}/> New project <span>Ctrl N</span></button>
       <div className="nav-caption">WORKSPACE</div><button className={`nav-item ${workspaceView === 'studio' ? 'active' : ''}`} onClick={() => setWorkspaceView('studio')}><Clapperboard size={16}/> Studio</button><button className={`nav-item ${workspaceView === 'projects' ? 'active' : ''}`} onClick={() => setWorkspaceView('projects')}><FolderOpen size={16}/> Projects <span className="nav-count">{projectLibrary.length}</span></button><button className="nav-item" onClick={() => fileInput.current?.click()}><Upload size={16}/> Import project</button><button className="nav-item" onClick={saveProjectFile}><Layers3 size={16}/> Export project</button><input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={event => void openProjectFile(event.target.files?.[0])}/>
       <div className="nav-caption sim-caption">SIMULATION LIBRARY <span>06</span></div>
       <div className="simulation-list">{simulations.map(s => <button key={s.id} onClick={() => s.ready && setActive(s.id)} className={`simulation-item ${active === s.id ? 'selected' : ''} ${!s.ready ? 'locked' : ''}`}><span className="sim-icon">{s.icon}</span><span className="sim-name">{s.name}</span>{s.ready ? <span className="sim-status"/> : <span className="soon">SOON</span>}</button>)}</div>
-      <div className="sidebar-bottom"><div className="gpu-card"><div className="gpu-icon"><Gauge size={17}/></div><div><strong>LOCAL ENGINE</strong><span>WebGL · AMD GPU</span></div><span className="online-dot"/></div><button className="nav-item"><Settings2 size={16}/> Settings</button><div className="version">SATISFY LAB <span>v0.2.0 ALPHA</span></div></div>
+      <div className="sidebar-bottom"><div className="gpu-card"><div className="gpu-icon"><Gauge size={17}/></div><div><strong>LOCAL ENGINE</strong><span>WebGL · AMD GPU</span></div><span className="online-dot"/></div><button className={`nav-item ${workspaceView === "settings" ? "active" : ""}`} onClick={() => setWorkspaceView("settings")}><Settings2 size={16}/> Settings</button><div className="version">SATISFY LAB <span>v0.2.0 ALPHA</span></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumbs">Projects <span>/</span> <input className="project-name-input" aria-label="Project name" value={projectName} maxLength={80} onChange={event => setProjectName(event.target.value)}/><span className="save-state">{saveError ? "SAVE ERROR" : "SAVED LOCALLY"}</span></div><div className="top-actions"><button className="icon-btn" title="Save project file" onClick={saveProjectFile}><Save size={16}/></button><button className="icon-btn" title="Open project file" onClick={() => fileInput.current?.click()}><Upload size={16}/></button><button className="icon-btn" title="Audio (coming soon)" disabled><AudioLines size={17}/></button><button className="icon-btn" title="Settings (coming soon)" disabled><SlidersHorizontal size={17}/></button><button className="export-btn" disabled title="MP4 renderer is not implemented yet"><Download size={15}/> Render video</button></div></header>
+      <header className="topbar"><div className="breadcrumbs">Projects <span>/</span> <input className="project-name-input" aria-label="Project name" value={projectName} maxLength={80} onChange={event => setProjectName(event.target.value)}/><span className="save-state">{saveError ? "SAVE ERROR" : "SAVED LOCALLY"}</span></div><div className="top-actions"><button className="icon-btn" title="Save project file" onClick={saveProjectFile}><Save size={16}/></button><button className="icon-btn" title="Open project file" onClick={() => fileInput.current?.click()}><Upload size={16}/></button><button className="icon-btn" title="Audio (coming soon)" disabled><AudioLines size={17}/></button><button className="icon-btn" title="Settings" onClick={() => setWorkspaceView("settings")}><SlidersHorizontal size={17}/></button><button className="export-btn" disabled title="MP4 renderer is not implemented yet"><Download size={15}/> Render video</button></div></header>
       {workspaceView === 'projects' ? <section className="projects-page">
         <div className="projects-page-heading"><div><div className="eyebrow">WORKSPACE / LIBRARY</div><h1>Projects</h1><p>Your creative work, saved locally on this device.</p></div><div className="projects-create-group"><select value={newProjectSimulation} onChange={event => setNewProjectSimulation(event.target.value as 'rings' | 'string' | 'domino')} aria-label="New project simulation"><option value="rings">Ring Breaker</option><option value="string">String Battle</option><option value="domino">Domino Effect</option></select><button className="new-project projects-create" onClick={() => createProject(newProjectSimulation)}><Plus size={16}/> New project</button></div></div>
         <div className="projects-toolbar"><label className="projects-search"><Search size={16}/><input value={projectSearch} onChange={event => setProjectSearch(event.target.value)} placeholder="Search projects..." aria-label="Search projects"/></label><label className="projects-sort"><ArrowUpDown size={14}/><select value={projectSort} onChange={event => setProjectSort(event.target.value as 'recent' | 'name')} aria-label="Sort projects"><option value="recent">Last modified</option><option value="name">Name A–Z</option></select></label><span className="projects-total">{projectLibrary.length} PROJECTS</span></div>
@@ -148,6 +174,27 @@ function App() {
         </article>)}</div>
         {projectLibrary.filter(item => (item.name || 'Untitled project').toLowerCase().includes(projectSearch.toLowerCase())).length === 0 && <div className="projects-empty"><FolderOpen size={28}/><strong>No projects found</strong><span>Try another search or create a new project.</span><button className="new-project" onClick={() => createProject()}><Plus size={15}/> New project</button></div>}
         <div className="projects-storage-note"><span className="live-dot"/> Projects are stored in this browser. Export important projects to keep a backup.</div>
+      </section> : workspaceView === 'settings' ? <section className="settings-page">
+        <div className="settings-heading"><div><div className="eyebrow">WORKSPACE / PREFERENCES</div><h1>Settings</h1><p>Настрой поведение студии и параметры новых проектов.</p></div></div>
+        <div className="settings-layout">
+          <section className="settings-card">
+            <div className="settings-card-heading"><div className="settings-card-icon"><SlidersHorizontal size={17}/></div><div><h2>Interface</h2><p>Внешний вид и управление рабочим пространством.</p></div></div>
+            <label className="settings-toggle"><span><strong>Compact interface</strong><small>Уменьшить отступы в интерфейсе студии.</small></span><input type="checkbox" checked={compactUi} onChange={event => setCompactUi(event.target.checked)}/></label>
+            <label className="settings-toggle"><span><strong>Keyboard shortcuts</strong><small>Включить быстрые команды для основных действий.</small></span><input type="checkbox" checked={shortcutsEnabled} onChange={event => setShortcutsEnabled(event.target.checked)}/></label>
+          </section>
+          <section className="settings-card">
+            <div className="settings-card-heading"><div className="settings-card-icon"><Clapperboard size={17}/></div><div><h2>New project defaults</h2><p>Эти параметры будут применяться при создании нового проекта.</p></div></div>
+            <div className="settings-field"><label htmlFor="default-duration">Default duration <strong>{defaultDuration} sec</strong></label><input id="default-duration" type="range" min="10" max="60" step="5" value={defaultDuration} onChange={event => setDefaultDuration(Number(event.target.value))}/><div className="settings-range-labels"><span>10 sec</span><span>60 sec</span></div></div>
+            <div className="settings-field"><label htmlFor="default-palette">Default color preset</label><select id="default-palette" value={defaultPalette} onChange={event => setDefaultPalette(event.target.value as RingPalette)}><option value="violet">Violet</option><option value="ice">Ice</option><option value="fire">Fire</option><option value="mono">Mono</option><option value="pastel">Pastel</option></select></div>
+          </section>
+          <section className="settings-card settings-shortcuts">
+            <div className="settings-card-heading"><div className="settings-card-icon"><Gauge size={17}/></div><div><h2>Shortcuts</h2><p>Сочетания клавиш студии.</p></div></div>
+            <div className="shortcut-row"><span>New project</span><kbd>Ctrl</kbd><b>+</b><kbd>N</kbd></div>
+            <div className="shortcut-row"><span>Play / pause preview</span><kbd>Space</kbd></div>
+            <p className="settings-note">На macOS также поддерживается Cmd + N. Горячие клавиши не срабатывают при вводе текста в поля.</p>
+          </section>
+        </div>
+        <div className="settings-footer"><span>Настройки сохраняются автоматически в этом браузере.</span><button className="fit-btn" onClick={() => { setCompactUi(false); setShortcutsEnabled(true); setDefaultDuration(20); setDefaultPalette('violet'); }}>Reset to defaults</button></div>
       </section> : <div className="workspace"><section className="center-column"><div className="section-heading"><div><div className="eyebrow">SCENE EDITOR / 001</div><h1>{active === "string" ? "String Battle" : active === "domino" ? "Domino Effect" : "Ring Breaker"} <span className="status-pill">EXPERIMENTAL</span></h1><p>{active === "string" ? "Elastic tether combat · Physics simulation" : active === "domino" ? "Chain reaction · Rigid body simulation" : "Procedural ring destruction · Physics simulation"}</p></div><button className="more-btn">···</button></div>
         <div className="preview-toolbar"><div><CirclePlay size={15}/><span>SCENE PREVIEW</span><span className="preview-quality">DRAFT · 30 FPS</span></div><button className="fit-btn">FIT <span>⌄</span></button></div>
         {active === "string" ? <StringBattleViewport playing={playing} resetToken={resetToken} threadsPerBall={threadsPerBall} ballSpeed={battleSpeed} ballCount={battleBallCount}/> : active === "domino" ? <DominoViewport playing={playing} resetToken={resetToken} count={dominoCount} spacing={dominoSpacing} force={dominoForce}/> : <SceneViewport playing={playing} resetToken={resetToken} ringCount={rings} speed={speed} palette={palette} ringThickness={ringThickness} gapAngle={gapDegrees * Math.PI / 180} ringRotationSpeed={ringRotationSpeed} ringDirection={ringDirection} ringOverrides={ringOverrides}/>}
