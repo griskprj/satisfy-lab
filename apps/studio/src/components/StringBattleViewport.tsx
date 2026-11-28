@@ -8,9 +8,10 @@ interface Props {
   threadsPerBall: number;
   ballSpeed: number;
   ballCount: number;
+  onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
 }
 
-export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed, ballCount }: Props) {
+export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed, ballCount, onCanvasReady }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<StringBattleScene | null>(null);
   const playingRef = useRef(playing);
@@ -30,6 +31,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     host.current.appendChild(renderer.domElement);
+    onCanvasReady?.(renderer.domElement);
     let frame = 0;
     let last = performance.now();
     let seenReset = resetRef.current;
@@ -67,6 +69,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
+      onCanvasReady?.(null);
     };
   }, []);
 
