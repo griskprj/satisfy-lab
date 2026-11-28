@@ -28,7 +28,7 @@ Open the local URL printed by Vite (normally http://localhost:5173).
 - Automatic browser-local project persistence
 - Import and export of `.satisfy.json` project files
 
-The current Ring Breaker uses deterministic local collision and gap-detection logic. Rapier is part of the planned physics layer but is not yet driving this first simulation. MP4 export is planned and is not implemented yet. The Render Video action is intentionally disabled until the local renderer is ready.
+The current Ring Breaker uses deterministic local collision and gap-detection logic. Rapier is part of the planned physics layer but is not yet driving this first simulation. Browser-based WebM export is available for the three active simulations through the canvas capture API. Export records the live preview for the project duration at 30 or 60 FPS and keeps the preview canvas resolution. MP4 export and a separate offline renderer are not implemented yet.
 
 ## Workspace
 - `apps/studio` — editor UI
