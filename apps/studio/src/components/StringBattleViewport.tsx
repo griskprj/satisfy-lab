@@ -10,7 +10,7 @@ interface Props {
   ballCount: number;
 }
 
-export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed }: Props) {
+export function StringBattleViewport({ playing, resetToken, threadsPerBall, ballSpeed, ballCount }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<StringBattleScene | null>(null);
   const playingRef = useRef(playing);
@@ -47,7 +47,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
       const dt = (now - last) / 1000;
       last = now;
       const next = optionsRef.current;
-      if (next.threadsPerBall !== seenOptions.threadsPerBall || next.ballSpeed !== seenOptions.ballSpeed) {
+      if (next.threadsPerBall !== seenOptions.threadsPerBall || next.ballSpeed !== seenOptions.ballSpeed || next.ballCount !== seenOptions.ballCount) {
         scene.updateOptions(next);
         seenOptions = { ...next };
       }
