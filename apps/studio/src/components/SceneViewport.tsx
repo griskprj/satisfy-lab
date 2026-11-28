@@ -85,6 +85,7 @@ export function SceneViewport({ playing, resetToken, ringCount, speed, palette, 
     if (!renderer || !host.current) return;
     const width = outputSize?.width ?? host.current.clientWidth;
     const height = outputSize?.height ?? host.current.clientHeight;
+    renderer.setPixelRatio(outputSize ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height, !outputSize);
     if (sceneRef.current) { sceneRef.current.camera.aspect = width / height; sceneRef.current.camera.updateProjectionMatrix(); }
   }, [outputSize]);
