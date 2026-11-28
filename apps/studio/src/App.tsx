@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Aperture, AudioLines, CirclePlay, Clapperboard, Download, FolderOpen, Gauge, Layers3, Pause, Play, Plus, RotateCcw, Settings2, SlidersHorizontal, Sparkles, WandSparkles, Save, Upload } from 'lucide-react';
+import { Aperture, AudioLines, CirclePlay, Clapperboard, Download, FolderOpen, Gauge, Layers3, Pause, Play, Plus, RotateCcw, Settings2, SlidersHorizontal, Sparkles, WandSparkles, Save, Upload, Copy, Trash2, X, FolderPlus } from 'lucide-react';
 import { SceneViewport } from './components/SceneViewport';
 import { DominoViewport } from './components/DominoViewport';
 import { StringBattleViewport } from './components/StringBattleViewport';
@@ -27,6 +27,20 @@ function App() {
     } catch { /* Start with a clean project when local data is invalid. */ }
     return { name: 'Untitled project', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
   });
+  const [activeProjectId, setActiveProjectId] = useState(() => {
+    try { return localStorage.getItem('satisfy-lab:active-project:v1') || 'project-default'; } catch { return 'project-default'; }
+  });
+  const [projectLibrary, setProjectLibrary] = useState<any[]>(() => {
+    try {
+      const raw = localStorage.getItem('satisfy-lab:projects:v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch { /* Fall back to the previous single-project format. */ }
+    return [{ id: 'project-default', format: 'satisfy-lab-project', version: 1, name: projectSeed.name, simulation: 'ring-breaker', settings: projectSeed.settings, updatedAt: Date.now() }];
+  });
+  const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const [playing, setPlaying] = useState(true);
   const [resetToken, setResetToken] = useState(0);
   const [active, setActive] = useState('rings');
@@ -51,9 +65,47 @@ function App() {
   const selectedOverride = ringOverrides[activeRingIndex] ?? {};
   const [saveError, setSaveError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const project = { format: 'satisfy-lab-project', version: 1, name: projectName, simulation: 'ring-breaker', settings: { duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides } };
+  const project = { id: activeProjectId, format: 'satisfy-lab-project', version: 1, name: projectName, simulation: 'ring-breaker', settings: { duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides }, updatedAt: Date.now() };
+  const createProject = () => {
+    const id = `project-${Date.now()}`;
+    const fresh = { id, format: 'satisfy-lab-project', version: 1, name: 'Untitled project', simulation: 'ring-breaker', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating', ringOverrides: [] }, updatedAt: Date.now() };
+    setProjectLibrary(current => [fresh, ...current]);
+    setActiveProjectId(id); setProjectName(fresh.name); setDuration(20); setRings(7); setSpeed(1); setPalette('violet'); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setActive('rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false);
+  };
+  const loadProject = (item: any) => {
+    const settings = item.settings;
+    setActiveProjectId(item.id); setProjectName(item.name || 'Untitled project');
+    setDuration(settings.duration ?? 20); setRings(settings.rings ?? 7); setSpeed(settings.speed ?? 1); setPalette(settings.palette ?? 'violet');
+    setRingThickness(settings.ringThickness ?? 0.045); setGapDegrees(settings.gapDegrees ?? 56.25); setRingRotationSpeed(settings.ringRotationSpeed ?? 1);
+    setRingDirection(settings.ringDirection ?? 'alternating'); setRingOverrides(Array.isArray(settings.ringOverrides) ? settings.ringOverrides : []);
+    setSelectedRing(0); setActive('rings'); setPlaying(true); setResetToken(value => value + 1); setProjectManagerOpen(false);
+  };
+  const duplicateProject = (item: any) => {
+    const copy = { ...item, id: `project-${Date.now()}`, name: `${item.name || 'Untitled project'} copy`, updatedAt: Date.now(), settings: { ...item.settings, ringOverrides: [...(item.settings.ringOverrides || [])] } };
+    setProjectLibrary(current => [copy, ...current]); loadProject(copy);
+  };
+  const deleteProject = (item: any) => {
+    if (projectLibrary.length <= 1) return;
+    const remaining = projectLibrary.filter(projectItem => projectItem.id !== item.id);
+    setProjectLibrary(remaining);
+    if (item.id === activeProjectId) loadProject(remaining[0]);
+  };
   const updateSelectedRing = (patch: RingOverride) => setRingOverrides(current => { const next = [...current]; next[activeRingIndex] = { ...next[activeRingIndex], ...patch }; return next; });
-  useEffect(() => { try { localStorage.setItem('satisfy-lab:project:v1', JSON.stringify(project)); setSaveError(false); } catch { setSaveError(true); } }, [projectName, duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('satisfy-lab:project:v1', JSON.stringify(project));
+      localStorage.setItem('satisfy-lab:active-project:v1', activeProjectId);
+      setProjectLibrary(current => {
+        const exists = current.some(item => item.id === activeProjectId);
+        return exists ? current.map(item => item.id === activeProjectId ? project : item) : [project, ...current];
+      });
+      setSaveError(false);
+    } catch { setSaveError(true); }
+  }, [activeProjectId, projectName, duration, rings, speed, palette, ringThickness, gapDegrees, ringRotationSpeed, ringDirection, ringOverrides]);
+  useEffect(() => {
+    try { localStorage.setItem('satisfy-lab:projects:v1', JSON.stringify(projectLibrary)); }
+    catch { setSaveError(true); }
+  }, [projectLibrary]);
   const saveProjectFile = () => { const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'satisfy-lab-project.satisfy.json'; link.click(); URL.revokeObjectURL(url); };
   const openProjectFile = async (file?: File) => {
     if (!file) return;
@@ -72,8 +124,8 @@ function App() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Aperture size={21}/></div><div><div className="brand-name">SATISFY<span>LAB</span></div><div className="brand-sub">PROCEDURAL VIDEO STUDIO</div></div></div>
-      <button className="new-project" onClick={() => { setProjectName("Untitled project"); setDuration(20); setRings(7); setSpeed(1); setPalette("violet"); setRingThickness(0.045); setGapDegrees(56.25); setRingRotationSpeed(1); setRingDirection('alternating'); setRingOverrides([]); setSelectedRing(0); setPlaying(true); setResetToken(value => value + 1); }}><Plus size={16}/> New project <span>Ctrl N</span></button>
-      <div className="nav-caption">WORKSPACE</div><button className="nav-item active"><Clapperboard size={16}/> Studio</button><button className="nav-item" onClick={() => fileInput.current?.click()}><FolderOpen size={16}/> Open project</button><button className="nav-item" onClick={saveProjectFile}><Layers3 size={16}/> Save project</button><input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={event => void openProjectFile(event.target.files?.[0])}/>
+      <button className="new-project" onClick={createProject}><Plus size={16}/> New project <span>Ctrl N</span></button>
+      <div className="nav-caption">WORKSPACE</div><button className="nav-item active"><Clapperboard size={16}/> Studio</button><button className="nav-item" onClick={() => setProjectManagerOpen(true)}><FolderOpen size={16}/> Projects <span className="nav-count">{projectLibrary.length}</span></button><button className="nav-item" onClick={() => fileInput.current?.click()}><Upload size={16}/> Import project</button><button className="nav-item" onClick={saveProjectFile}><Layers3 size={16}/> Export project</button><input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={event => void openProjectFile(event.target.files?.[0])}/>
       <div className="nav-caption sim-caption">SIMULATION LIBRARY <span>06</span></div>
       <div className="simulation-list">{simulations.map(s => <button key={s.id} onClick={() => s.ready && setActive(s.id)} className={`simulation-item ${active === s.id ? 'selected' : ''} ${!s.ready ? 'locked' : ''}`}><span className="sim-icon">{s.icon}</span><span className="sim-name">{s.name}</span>{s.ready ? <span className="sim-status"/> : <span className="soon">SOON</span>}</button>)}</div>
       <div className="sidebar-bottom"><div className="gpu-card"><div className="gpu-icon"><Gauge size={17}/></div><div><strong>LOCAL ENGINE</strong><span>WebGL · AMD GPU</span></div><span className="online-dot"/></div><button className="nav-item"><Settings2 size={16}/> Settings</button><div className="version">SATISFY LAB <span>v0.2.0 ALPHA</span></div></div>
@@ -96,6 +148,17 @@ function App() {
         <div className="inspector-footer"><button className="generate-btn" disabled title="MP4 renderer is planned for a later milestone"><WandSparkles size={16}/> Renderer not connected</button><p><Sparkles size={12}/> Live preview · Local autosave enabled</p></div>
       </aside></div>
     </main>
+    {projectManagerOpen && <div className="project-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProjectManagerOpen(false); }}>
+      <section className="project-modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+        <header className="project-modal-header"><div><div className="eyebrow">WORKSPACE</div><h2 id="project-modal-title">Your projects</h2><p>Manage locally saved Satisfy Lab projects.</p></div><button className="icon-btn" onClick={() => setProjectManagerOpen(false)} aria-label="Close"><X size={17}/></button></header>
+        <div className="project-modal-toolbar"><span>{projectLibrary.length} PROJECT{projectLibrary.length === 1 ? '' : 'S'}</span><button className="new-project" onClick={createProject}><FolderPlus size={15}/> New project</button></div>
+        <div className="project-list">{projectLibrary.slice().sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(item => <article className={item.id === activeProjectId ? 'project-card current' : 'project-card'} key={item.id}>
+          <button className="project-card-main" onClick={() => loadProject(item)}><span className="project-card-icon"><Clapperboard size={18}/></span><span className="project-card-copy"><strong>{item.name || 'Untitled project'}</strong><small>{item.simulation === 'ring-breaker' ? 'Ring Breaker' : item.simulation} · {item.settings?.rings ?? 7} rings · {item.settings?.duration ?? 20}s</small></span>{item.id === activeProjectId && <span className="project-current-tag">OPEN</span>}</button>
+          <div className="project-card-actions"><button title="Duplicate project" aria-label="Duplicate project" onClick={() => duplicateProject(item)}><Copy size={15}/></button><button title="Delete project" aria-label="Delete project" disabled={projectLibrary.length <= 1} onClick={() => deleteProject(item)}><Trash2 size={15}/></button></div>
+        </article>)}</div>
+        <footer className="project-modal-footer"><span><span className="live-dot"/> Autosaved locally</span><button className="fit-btn" onClick={() => setProjectManagerOpen(false)}>Done</button></footer>
+      </section>
+    </div>}
   </div>;
 }
 export default App;
