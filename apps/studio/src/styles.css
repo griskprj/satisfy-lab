@@ -128,3 +128,19 @@
 .compact-ui .panel-section{padding:13px 0}
 .compact-ui .projects-page,.compact-ui .settings-page{padding-top:28px}
 @media(max-width:900px){.settings-page{padding:28px 22px}.settings-layout{grid-template-columns:1fr}.settings-shortcuts{grid-column:auto}.settings-footer{align-items:flex-start;flex-direction:column}}
+
+
+/* Browser video export */
+.export-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.export-options>div,.export-options>label{min-width:0;min-height:55px;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:9px;background:#151620;border:1px solid #292a36;border-radius:6px}
+.export-options span,.export-options label{font:7px 'DM Mono',monospace;color:#777687;letter-spacing:.7px}
+.export-options strong{font:9px 'DM Mono',monospace;color:#d8d3e5;white-space:nowrap}
+.export-options select{width:100%;border:0;outline:0;background:transparent;color:#d8d3e5;font:9px 'DM Mono',monospace}
+.export-options select:disabled{opacity:.5}
+.export-progress{margin-top:13px}
+.export-progress>div:first-child{display:flex;justify-content:space-between;color:#a9a6b8;font:8px 'DM Mono',monospace;letter-spacing:.6px;margin-bottom:7px}
+.export-progress strong{color:#c8b7ff;font-weight:500}
+.export-progress-track{height:4px;overflow:hidden;border-radius:5px;background:#2c2c38}
+.export-progress-track span{display:block;height:100%;border-radius:5px;background:#9272ed;transition:width .12s linear}
+.export-message{margin:10px 0 0;color:#e0a3a8;font-size:9px;line-height:1.5}
+.export-message.success{color:#83d4a5}
