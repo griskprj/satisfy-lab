@@ -10,3 +10,28 @@
 
 /* Per-ring inspector controls */
 .ring-custom-panel{margin-top:20px;padding-top:16px;border-top:1px solid #242530}.ring-color-row{display:flex;align-items:center;gap:10px}.ring-color-row input[type=color]{width:34px;height:30px;padding:2px;border:1px solid #30303d;border-radius:6px;background:#151620;cursor:pointer}.ring-reset-btn{height:30px;padding:0 9px;border:1px solid #343140;border-radius:6px;background:#171620;color:#aaa5bb;font:8px 'DM Mono',monospace;letter-spacing:.4px}.ring-reset-btn:hover{border-color:#8d6be4;color:#d8caff}
+
+.nav-count{margin-left:auto;color:#a995ee;font:9px 'DM Mono',monospace}
+.project-modal-backdrop{position:fixed;inset:0;z-index:50;background:#05050bc9;backdrop-filter:blur(8px);display:grid;place-items:center;padding:24px}
+.project-modal{width:min(620px,100%);max-height:min(720px,90vh);display:flex;flex-direction:column;background:#11121b;border:1px solid #343142;border-radius:13px;box-shadow:0 28px 100px #000b;padding:22px}
+.project-modal-header{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:20px;border-bottom:1px solid #292936}
+.project-modal-header h2{font-size:21px;margin:7px 0 5px;letter-spacing:-.5px}
+.project-modal-header p{font-size:11px;color:#89899a;margin:0}
+.project-modal-toolbar{display:flex;justify-content:space-between;align-items:center;padding:16px 0 12px;color:#858496;font:9px 'DM Mono',monospace;letter-spacing:1px}
+.project-modal-toolbar .new-project{height:33px;font:10px Manrope,sans-serif}
+.project-list{overflow:auto;display:flex;flex-direction:column;gap:7px;min-height:120px}
+.project-card{display:flex;align-items:center;gap:12px;border:1px solid #292936;border-radius:8px;background:#151620;padding:8px 10px}
+.project-card.current{border-color:#6953a5;background:#1a1726}
+.project-card-main{display:flex;align-items:center;gap:11px;min-width:0;flex:1;text-align:left;border:0;background:transparent;padding:3px 0}
+.project-card-icon{width:36px;height:36px;display:grid;place-items:center;border:1px solid #3a3151;border-radius:7px;background:#211b31;color:#b8a2ff;flex-shrink:0}
+.project-card-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.project-card-copy strong{font-size:11px;font-weight:700;color:#e7e4ef;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-card-copy small{font:9px 'DM Mono',monospace;color:#858496}
+.project-current-tag{margin-left:auto;color:#a995ee;font:8px 'DM Mono',monospace;letter-spacing:.8px}
+.project-card-actions{display:flex;gap:5px}
+.project-card-actions button{width:30px;height:30px;border:1px solid transparent;border-radius:6px;background:transparent;color:#858496;display:grid;place-items:center}
+.project-card-actions button:hover:not(:disabled){background:#252333;color:#d8cefa;border-color:#3b3450}
+.project-card-actions button:disabled{opacity:.25;cursor:not-allowed}
+.project-modal-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #292936;padding-top:15px;margin-top:16px}
+.project-modal-footer>span{display:flex;align-items:center;gap:8px;color:#8b8a9a;font:9px 'DM Mono',monospace}
+.project-modal-footer .live-dot{display:inline-block}
