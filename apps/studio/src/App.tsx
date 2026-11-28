@@ -20,12 +20,12 @@ function App() {
       if (raw) {
         const value = JSON.parse(raw);
         const s = value.settings;
-        if (value.format === 'satisfy-lab-project' && value.version === 1 && value.simulation === 'ring-breaker' && s &&
+        if (value.format === 'satisfy-lab-project' && value.version === 1 && ['ring-breaker', 'rings', 'string', 'domino'].includes(value.simulation) && s &&
             typeof value.name === 'string' && Number.isFinite(s.duration) && Number.isFinite(s.rings) && Number.isFinite(s.speed) &&
             ['violet', 'ice', 'fire', 'mono', 'pastel'].includes(s.palette)) return value;
       }
     } catch { /* Start with a clean project when local data is invalid. */ }
-    return { name: 'Untitled project', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
+    return { name: 'Untitled project', simulation: 'rings', settings: { duration: 20, rings: 7, speed: 1, palette: 'violet', ringThickness: 0.045, gapDegrees: 56.25, ringRotationSpeed: 1, ringDirection: 'alternating' } };
   });
   const [activeProjectId, setActiveProjectId] = useState(() => {
     try { return localStorage.getItem('satisfy-lab:active-project:v1') || 'project-default'; } catch { return 'project-default'; }
@@ -43,13 +43,13 @@ function App() {
   const [projectManagerOpen, setProjectManagerOpen] = useState(false);
   const [playing, setPlaying] = useState(true);
   const [resetToken, setResetToken] = useState(0);
-  const [active, setActive] = useState('rings');
-  const [dominoCount, setDominoCount] = useState(28);
-  const [dominoSpacing, setDominoSpacing] = useState(0.34);
-  const [dominoForce, setDominoForce] = useState(1.25);
-  const [threadsPerBall, setThreadsPerBall] = useState(4);
-  const [battleSpeed, setBattleSpeed] = useState(1);
-  const [battleBallCount, setBattleBallCount] = useState(3);
+  const [active, setActive] = useState(projectSeed.simulation === 'string' || projectSeed.simulation === 'domino' ? projectSeed.simulation : 'rings');
+  const [dominoCount, setDominoCount] = useState(projectSeed.settings.dominoCount ?? 28);
+  const [dominoSpacing, setDominoSpacing] = useState(projectSeed.settings.dominoSpacing ?? 0.34);
+  const [dominoForce, setDominoForce] = useState(projectSeed.settings.dominoForce ?? 1.25);
+  const [threadsPerBall, setThreadsPerBall] = useState(projectSeed.settings.threadsPerBall ?? 4);
+  const [battleSpeed, setBattleSpeed] = useState(projectSeed.settings.battleSpeed ?? 1);
+  const [battleBallCount, setBattleBallCount] = useState(projectSeed.settings.battleBallCount ?? 3);
   const [projectName, setProjectName] = useState(projectSeed.name);
   const [duration, setDuration] = useState(projectSeed.settings.duration);
   const [rings, setRings] = useState(projectSeed.settings.rings);
