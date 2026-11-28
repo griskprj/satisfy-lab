@@ -17,7 +17,7 @@ export function StringBattleViewport({ playing, resetToken, threadsPerBall, ball
   const optionsRef = useRef({ threadsPerBall, ballSpeed });
   playingRef.current = playing;
   resetRef.current = resetToken;
-  optionsRef.current = { threadsPerBall, springStrength, ballSpeed };
+  optionsRef.current = { threadsPerBall, ballSpeed };
 
   useEffect(() => {
     if (!host.current) return;
